@@ -13,7 +13,7 @@
     <properties>
         <connector.root>${project.basedir}/../..</connector.root>
         <flink.line>1.16</flink.line>
-        <flink.shim.source>${connector.root}/src/main/shims/flink-1.16-1.17/java</flink.shim.source>
+        <flink.shim.source>${connector.root}/src/main/shims/flink-1.16-1.18/java</flink.shim.source>
         <flink.version>1.16.3</flink.version>
     </properties>
     <build>

@@ -12,7 +12,7 @@ import urllib.request
 from pathlib import Path
 
 REPOSITORY = 'aliyun/maxcompute-connector-for-apache-flink'
-LINES = ('1.16', '1.17', '1.20')
+LINES = ('1.16', '1.17', '1.18', '1.20')
 
 
 def expected_coordinates(tag):

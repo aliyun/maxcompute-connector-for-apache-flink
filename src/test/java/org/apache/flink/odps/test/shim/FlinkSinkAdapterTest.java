@@ -33,8 +33,8 @@ public class FlinkSinkAdapterTest {
             context = Class.forName("org.apache.flink.api.connector.sink2.WriterInitContext");
         } catch (ClassNotFoundException legacyRuntime) {
             // These runtimes expose only Sink.InitContext, covered by the test above.
-            assertTrue(org.apache.flink.runtime.util.EnvironmentInformation.getVersion().startsWith("1.16.")
-                    || org.apache.flink.runtime.util.EnvironmentInformation.getVersion().startsWith("1.17."));
+            String version = org.apache.flink.runtime.util.EnvironmentInformation.getVersion();
+            assertTrue(version.startsWith("1.16.") || version.startsWith("1.17.") || version.startsWith("1.18."));
             return;
         }
         AtomicInteger subtask = new AtomicInteger(-1);

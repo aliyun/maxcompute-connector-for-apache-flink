@@ -13,7 +13,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSIONS = {'1.16': '1.16.3', '1.17': '1.17.2', '1.20': '1.20.4'}
+VERSIONS = {'1.16': '1.16.3', '1.17': '1.17.2', '1.18': '1.18.1', '1.20': '1.20.4'}
 
 
 def source_digest():
@@ -38,7 +38,7 @@ def reports(directory):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--flink-line', choices=VERSIONS, action='append', help='Default: all three lines')
+    parser.add_argument('--flink-line', choices=VERSIONS, action='append', help='Default: all supported lines')
     args = parser.parse_args()
     lines = args.flink_line or list(VERSIONS)
     if len(set(lines)) != len(lines):

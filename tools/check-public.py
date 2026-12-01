@@ -9,7 +9,7 @@ from pathlib import Path
 
 parser = argparse.ArgumentParser()
 parser.add_argument('--release', action='store_true')
-parser.add_argument('--flink-line', choices=['1.16', '1.17', '1.20'], default='1.20')
+parser.add_argument('--flink-line', choices=['1.16', '1.17', '1.18', '1.20'], default='1.20')
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
 target = root / 'flink' / args.flink_line / 'target'

@@ -29,7 +29,7 @@ def expected():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--flink-line', choices=['1.16', '1.17', '1.20'], default='1.20')
+    parser.add_argument('--flink-line', choices=['1.16', '1.17', '1.18', '1.20'], default='1.20')
     parser.add_argument('--directory', type=Path)
     args = parser.parse_args()
     if args.directory is None:

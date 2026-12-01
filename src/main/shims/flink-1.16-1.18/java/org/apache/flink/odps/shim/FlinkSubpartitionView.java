@@ -12,7 +12,7 @@ package org.apache.flink.odps.shim;
 import org.apache.flink.runtime.io.network.partition.BufferAvailabilityListener;
 import org.apache.flink.runtime.io.network.partition.ResultSubpartitionView;
 
-/** Compile-time adaptation of the local file-cache view for Flink 1.16 and 1.17. */
+/** Compile-time adaptation of the local file-cache view for Flink 1.16 through 1.18. */
 public interface FlinkSubpartitionView extends ResultSubpartitionView {
     AvailabilityWithBacklog getAvailabilityAndBacklog(boolean creditAvailable);
     int peekNextBufferSubpartitionId();

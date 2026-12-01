@@ -11,7 +11,7 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[1]
 image_config = json.loads((root / 'tools/emulator-image.json').read_text())
 parser = argparse.ArgumentParser()
-parser.add_argument('--flink-line', choices=['1.16', '1.17', '1.20'], default='1.20')
+parser.add_argument('--flink-line', choices=['1.16', '1.17', '1.18', '1.20'], default='1.20')
 parser.add_argument('--image', default=image_config['image'], help='Emulator image override (default: released digest in tools/emulator-image.json)')
 parser.add_argument('--platform', default=image_config['platform'])
 parser.add_argument('--build-source', action='store_true', help='Build the locked public Emulator source with configurable admission (no image publication)')
