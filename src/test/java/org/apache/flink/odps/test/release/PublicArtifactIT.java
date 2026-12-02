@@ -72,7 +72,9 @@ public class PublicArtifactIT {
             List<String> sessions = providers(loader,
                     "flink.connector.odps.com.aliyun.odps.table.Session$Provider");
             assertTrue(sessions.contains("org.apache.flink.odps.sink.table.TunnelWriteSessionProviderImpl"));
-            assertEquals("all SDK session providers must survive relocation", 3, sessions.size());
+            assertTrue(sessions.contains("flink.connector.odps.com.aliyun.odps.table.read.impl.v2.TableReadSessionProviderImplV2"));
+            assertTrue(sessions.contains("flink.connector.odps.com.aliyun.odps.table.write.impl.v2.TableWriteSessionProviderImplV2"));
+            assertEquals("all SDK session providers must survive relocation", 5, sessions.size());
             assertFalse(providers(loader,
                     "flink.connector.odps.com.fasterxml.jackson.databind.Module").isEmpty());
             assertFalse(providers(loader,

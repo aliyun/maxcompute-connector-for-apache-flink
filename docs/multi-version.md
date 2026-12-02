@@ -9,7 +9,7 @@ Connector release and Flink runtime line as `<connector-release>-<flink-line>`.
 | --- | --- | --- | --- |
 | `flink/1.16` | `1.0.0-1.16` | 1.16.3 | 17 |
 | `flink/1.17` | `1.0.0-1.17` | 1.17.2 | 17 |
-| `flink/1.18` | `1.0.1-1.18` | 1.18.1 | 17 |
+| `flink/1.18` | `1.0.2-1.18` | 1.18.1 | 17 |
 | `flink/1.20` | `1.0.0-1.20` | 1.20.4 | 17 |
 
 ## Source layout

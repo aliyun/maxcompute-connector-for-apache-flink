@@ -6,7 +6,7 @@
 
     <groupId>com.aliyun.odps</groupId>
     <artifactId>flink-connector-maxcompute-parent</artifactId>
-    <version>1.0.1</version>
+    <version>1.0.2</version>
     <packaging>pom</packaging>
     <modules>
         <module>flink/1.16</module>
@@ -64,7 +64,7 @@
         <flink.line>1.20</flink.line>
         <connector.root>${project.basedir}</connector.root>
         <scala.binary.version>2.12</scala.binary.version>
-        <odps.sdk.version>0.61.2-public</odps.sdk.version>
+        <odps.sdk.version>0.62.0-public</odps.sdk.version>
         <arrow.version>17.0.0</arrow.version>
         <!-- compile for local run -->
         <tunnel.table.impl.scope>compile</tunnel.table.impl.scope>
