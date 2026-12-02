@@ -375,9 +375,9 @@ public class FileCachedInsertFunction extends OdpsWriteFunction<RowData> {
                 throw new IOException(e);
             }
         }
-        // Bounded end-of-input events already account for writers without data in the session.
-        // A late bootstrap must not create an empty upload after the final flush.
-        if (checkpointId != Long.MAX_VALUE) {
+        // Bounded end-of-input events account for writers without data in a shared session.
+        // Only shared sessions can receive a late bootstrap from the coordinator.
+        if (checkpointId != Long.MAX_VALUE || isGroupPartition) {
             buckets.addEmptyBuckets(checkpointId);
         }
 
