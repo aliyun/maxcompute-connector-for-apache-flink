@@ -303,6 +303,12 @@ public class FileCachedInsertCoordinator extends OdpsWriteCoordinator {
 
             final AsyncExecuteThread.CommitRequest commitRequest = new AsyncExecuteThread.CommitRequest() {
 
+                private final long acknowledgementGeneration = attemptGeneration;
+                private final Set<Integer> boundedParticipants =
+                        !isGroupPartition && checkpointId == Long.MAX_VALUE
+                                ? new HashSet<>(activeSessionInfo.getTaskIds())
+                                : Collections.emptySet();
+
                 @Override
                 public void execute() throws IOException {
                     if (commitRowCount.containsKey(checkpointId)) {
@@ -342,6 +348,17 @@ public class FileCachedInsertCoordinator extends OdpsWriteCoordinator {
                             executor.execute(() -> {
                                 sendSingleTaskAckEvents(checkpointId, taskId, partition,
                                         sessionId, true);
+                            }, "Commit session response");
+                        } else if (checkpointId == Long.MAX_VALUE) {
+                            executor.execute(() -> {
+                                if (acknowledgementGeneration != attemptGeneration) {
+                                    return;
+                                }
+                                // A writer for another partition may already be finished.
+                                for (int participant : boundedParticipants) {
+                                    sendSingleTaskAckEvents(checkpointId, participant, partition,
+                                            sessionId, true);
+                                }
                             }, "Commit session response");
                         } else {
                             executor.execute(() -> {
