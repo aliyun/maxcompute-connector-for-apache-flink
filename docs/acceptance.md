@@ -7,8 +7,8 @@ exact public commit, runtime line and reports; consult that run for its actual r
 | Gate | Scope |
 | --- | --- |
 | Source checks | Gitleaks and checks for private endpoints, local paths and sensitive files; no cloud identity |
-| Offline and distributed jar | Flink 1.16.3, 1.17.2 and 1.20.4 on JDK 17; state/contracts, MiniCluster recovery, Storage lifecycle and an isolated shaded-jar consumer |
-| Emulator | The same three runtimes; Docker SQL reads/writes, dynamic partitions, concurrent writes, request faults and checkpoint recovery |
+| Offline and distributed jar | Flink 1.16.3, 1.17.2, 1.18.1 and 1.20.4 on JDK 17, with state contracts, MiniCluster recovery, Storage lifecycle and an isolated shaded-jar consumer |
+| Emulator | The same runtimes, with Docker SQL reads/writes, dynamic partitions, concurrent writes, request faults and checkpoint recovery |
 | Coverage | Clean Emulator runs enforce 80% production line coverage across all Connector packages |
 | Dependency closure | The public dependency graph must match the retained third-party catalog and notices |
 

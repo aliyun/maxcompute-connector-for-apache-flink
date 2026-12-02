@@ -4,7 +4,7 @@
 
 | Component | Version |
 | --- | --- |
-| Flink | 1.16.3 / 1.17.2 / 1.20.4 |
+| Flink | 1.16.3 / 1.17.2 / 1.18.1 / 1.20.4 |
 | Build/runtime JDK | 17 |
 | Maven | 3.9 |
 | MaxCompute Java SDK | 0.61.2-public |

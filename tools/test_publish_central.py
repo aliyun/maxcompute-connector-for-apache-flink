@@ -10,9 +10,10 @@ spec.loader.exec_module(publish)
 
 
 class PublicationIdentityTest(unittest.TestCase):
-    def test_accepts_all_four_runtime_coordinates(self):
+    def test_accepts_parent_and_four_runtime_coordinates(self):
         expected = publish.expected_coordinates('v1.0.1')
-        self.assertEqual(4, len(expected))
+        self.assertEqual(5, len(expected))
+        self.assertIn('pkg:maven/com.aliyun.odps/flink-connector-maxcompute@1.0.1-1.18', expected)
         self.assertIn('pkg:maven/com.aliyun.odps/flink-connector-maxcompute@1.0.1-1.20', expected)
 
     def test_rejects_mutable_or_malformed_versions(self):

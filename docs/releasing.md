@@ -7,13 +7,13 @@ The connector source is published at
 The initial public commit contains a reviewed source snapshot without predecessor
 repository history. Source publication does not publish Maven Central artifacts.
 Run `python3 tools/check-source.py` and Gitleaks before pushing, then verify the
-three-runtime CI results at the exact public commit. Keep credentials, local export
+CI results for all runtime lines at the exact public commit. Keep credentials, local export
 receipts, private CI configuration and binary build outputs outside the source tree.
 
 ## Bundled binary and Maven publication
 
 Each Maven release uses one source tag, currently `v1.0.1`, for the parent POM and the
-three connector modules. Submit all four coordinates in the same Central deployment.
+four connector modules. Submit all five coordinates in the same Central deployment.
 The shaded classifier is the deployable Flink connector for each runtime.
 
 | Artifact in `com.aliyun.odps` | Version |
@@ -21,6 +21,7 @@ The shaded classifier is the deployable Flink connector for each runtime.
 | `flink-connector-maxcompute-parent` | `1.0.1` |
 | `flink-connector-maxcompute` | `1.0.1-1.16` |
 | `flink-connector-maxcompute` | `1.0.1-1.17` |
+| `flink-connector-maxcompute` | `1.0.1-1.18` |
 | `flink-connector-maxcompute` | `1.0.1-1.20` |
 
 1. Review copyright, source provenance, the source whitelist and third-party
@@ -32,12 +33,12 @@ The shaded classifier is the deployable Flink connector for each runtime.
    commit with `python3 tools/export-public.py --ref <commit> --output <new-directory>`.
    The exporter omits Git history and legacy fixed-environment examples, records file
    hashes, and never pushes. Rebuild this exported tree with a clean Maven repository,
-   run `tools/check-public.py --flink-line <line>` for all three runtime lines,
+   run `tools/check-public.py --flink-line <line>` for all runtime lines,
    inspect source/javadoc jars and review the final diff.
 3. Verify the exact release tag with the [connector CI workflow](../.github/workflows/ci.yml).
    The release workflow runs its source, distributed-jar and Docker Emulator checks
    on the tagged commit before staging.
-   All three Flink lines must pass. See [testing](testing.md) for the separate
+   All supported Flink lines must pass. See [testing](testing.md) for the separate
    real-service suites.
 4. Configure the Central token as `CENTRAL_USERNAME` and `CENTRAL_PASSWORD` repository
    secrets.
@@ -56,7 +57,7 @@ mvn -Ppublic,release-artifacts,release \
   -Dconnector.scm.connection="scm:git:$PUBLIC_SOURCE_URL.git" \
   -Dconnector.scm.tag="$RELEASE_TAG" \
   -Dgpg.keyname="$SIGNING_KEY_FINGERPRINT" clean verify
-for line in 1.16 1.17 1.20; do
+for line in 1.16 1.17 1.18 1.20; do
   python3 tools/check-public.py --release --flink-line "$line"
 done
 ```
@@ -97,9 +98,10 @@ acceptance is claimed by the candidate tests. Connector-facing package names are
 - Coordinated Insert waits yield to the Flink mailbox, allowing session acknowledgements
   and checkpoint work to progress. Existing migration and recovery limits still apply.
 - Add opt-in real-service PK changelog scenarios and activate their Maven profile in all
-  three runtime modules. The release keeps the existing options and checkpoint formats.
+  runtime modules. The release keeps the existing options and checkpoint formats.
+- Build and verify a dedicated connector distribution against Flink 1.18.1.
 
-After staging completes, inspect its exact commit, signatures, bundle hashes and four
+After staging completes, inspect its exact commit, signatures, bundle hashes and five
 coordinates. The manual **Publish validated Central deployment** workflow accepts the
 release tag, successful staging run ID and deployment ID. It verifies their association
-and only publishes a validated deployment matching that tag's four coordinates.
+and only publishes a validated deployment matching that tag's five coordinates.

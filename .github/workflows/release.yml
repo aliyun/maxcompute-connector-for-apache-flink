@@ -105,7 +105,7 @@ jobs:
           mvn -s tools/maven-central-settings.xml -gs tools/maven-central-settings.xml \
             -B -ntp -Ppublic org.apache.maven.plugins:maven-dependency-plugin:3.8.1:tree \
             -DoutputType=json -DoutputFile=target/public-dependency-tree.json
-          for line in 1.16 1.17 1.20; do
+          for line in 1.16 1.17 1.18 1.20; do
             python3 tools/check-public.py --release --flink-line "$line"
           done
       - name: Test, sign and stage for manual Central publication
@@ -121,7 +121,7 @@ jobs:
         shell: bash
         run: |
           shopt -s nullglob
-          signatures=(target/*.asc flink/1.16/target/*.asc flink/1.17/target/*.asc flink/1.20/target/*.asc)
+          signatures=(target/*.asc flink/1.16/target/*.asc flink/1.17/target/*.asc flink/1.18/target/*.asc flink/1.20/target/*.asc)
           test "${#signatures[@]}" -ge 4
           for signature in "${signatures[@]}"; do
             gpg --batch --verify "$signature" "${signature%.asc}"

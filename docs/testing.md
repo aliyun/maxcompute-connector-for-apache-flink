@@ -1,7 +1,7 @@
 # Test entry points
 
-Maven commands from the repository root build all three runtime modules. Add
-`-pl flink/1.16 -am` (or `flink/1.17`, `flink/1.20`) to select one. The Emulator
+Maven commands from the repository root build all runtime modules. Add
+`-pl flink/1.16 -am` (or `flink/1.17`, `flink/1.18`, `flink/1.20`) to select one. The Emulator
 runner and readiness reporter accept `--flink-line` and default to `1.20`.
 Reports below are relative to the selected module's `flink/<line>/` directory.
 

@@ -16,7 +16,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 ROOT = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser()
-parser.add_argument('--flink-line', choices=['1.16', '1.17', '1.20'], default='1.20')
+parser.add_argument('--flink-line', choices=['1.16', '1.17', '1.18', '1.20'], default='1.20')
 ARGS = parser.parse_args()
 CENTRAL = 'https://repo.maven.apache.org/maven2/'
 NS = {'m': 'http://maven.apache.org/POM/4.0.0'}
