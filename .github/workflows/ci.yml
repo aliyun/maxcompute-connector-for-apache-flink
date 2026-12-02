@@ -8,7 +8,6 @@ on:
 permissions:
   contents: read
 env:
-  MAVEN_ARGS: -ntp -Pcentral-ci-fallback
   # Maven Central can throttle cold Flink dependency downloads.
   MAVEN_OPTS: >-
     -Daether.connector.basic.threads=2
@@ -46,6 +45,8 @@ jobs:
 
   public-candidate:
     needs: source-checks
+    env: &central-resolution
+      MAVEN_ARGS: -ntp -Pcentral-ci-fallback
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -99,6 +100,7 @@ jobs:
 
   emulator:
     needs: source-checks
+    env: *central-resolution
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
