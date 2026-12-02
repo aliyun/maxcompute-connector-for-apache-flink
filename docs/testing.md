@@ -49,6 +49,10 @@ matrix before claiming coverage for those configurations.
 
 Passing offline/SPI tests does not prove service acceptance or a published artifact.
 
+The hosted verification jobs cache Maven dependencies per Flink line. They
+limit concurrent dependency transfers and use Maven Resolver's HTTP retries
+when Central throttles requests. Test and coverage failures still fail the job.
+
 ## Skip automatic Connector verification for one change
 
 For a change that intentionally does not need another automatic run, include

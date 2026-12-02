@@ -7,6 +7,9 @@ on:
   workflow_call:
 permissions:
   contents: read
+env:
+  # Maven Central can throttle cold Flink dependency downloads.
+  MAVEN_OPTS: -Dmaven.artifact.threads=2 -Daether.connector.http.retryHandler.count=6
 concurrency:
   group: connector-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
@@ -57,7 +60,7 @@ jobs:
           cache: maven
           cache-dependency-path: |
             pom.xml
-            flink/*/pom.xml
+            flink/${{ matrix.flink }}/pom.xml
       - name: Offline and distributed jar verification
         run: python3 tools/verify-matrix.py --flink-line ${{ matrix.flink }}
       - name: Check dependency and legal closure
@@ -97,7 +100,7 @@ jobs:
           cache: maven
           cache-dependency-path: |
             pom.xml
-            flink/*/pom.xml
+            flink/${{ matrix.flink }}/pom.xml
       - name: Verify Docker SQL, fault recovery and production coverage
         run: |
           python3 tools/run-emulator-tests.py --flink-line ${{ matrix.flink }} \
