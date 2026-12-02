@@ -12,17 +12,17 @@ receipts, private CI configuration and binary build outputs outside the source t
 
 ## Bundled binary and Maven publication
 
-Each Maven release uses one source tag, currently `v1.0.1`, for the parent POM and the
+Each Maven release uses one source tag, currently `v1.0.2`, for the parent POM and the
 four connector modules. Submit all five coordinates in the same Central deployment.
 The shaded classifier is the deployable Flink connector for each runtime.
 
 | Artifact in `com.aliyun.odps` | Version |
 | --- | --- |
-| `flink-connector-maxcompute-parent` | `1.0.1` |
-| `flink-connector-maxcompute` | `1.0.1-1.16` |
-| `flink-connector-maxcompute` | `1.0.1-1.17` |
-| `flink-connector-maxcompute` | `1.0.1-1.18` |
-| `flink-connector-maxcompute` | `1.0.1-1.20` |
+| `flink-connector-maxcompute-parent` | `1.0.2` |
+| `flink-connector-maxcompute` | `1.0.2-1.16` |
+| `flink-connector-maxcompute` | `1.0.2-1.17` |
+| `flink-connector-maxcompute` | `1.0.2-1.18` |
+| `flink-connector-maxcompute` | `1.0.2-1.20` |
 
 1. Review copyright, source provenance, the source whitelist and third-party
    redistribution obligations. Resolve every `review-required` entry in
@@ -86,8 +86,14 @@ using old shaded class names or serialized dependency classes need compatibility
 review before replacing an existing internal deployment; no old-state migration
 acceptance is claimed by the candidate tests. Connector-facing package names are unchanged.
 
-## Version 1.0.1
+## Version 1.0.2
 
+Version 1.0.1 was staged but never published to Maven Central; all of its changes
+below ship in 1.0.2 together with the SDK upgrade and the upsert session change.
+
+- Upgrade the MaxCompute Java SDK dependency to 0.62.0-public.
+- Reuse Netty event loops for coordinator-created upsert sessions instead of
+  creating a separate thread group per session.
 - Preserve input parallelism while normalizing dynamic partition values. This removes
   an unintended rebalance that could reorder a primary key's updates and deletes.
 - Keep cached-writer checkpoint acknowledgements monotonic so later or delayed

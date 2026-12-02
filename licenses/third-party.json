@@ -1,5 +1,5 @@
 {
-  "sdk": "0.61.2-public",
+  "sdk": "0.62.0-public",
   "flink": "1.20.4",
   "components": [
     {
@@ -259,9 +259,9 @@
       "notes": "Exact Central binary/source legal material; redistribution approval remains separate."
     },
     {
-      "coordinate": "com.aliyun.odps:odps-sdk-core:0.61.2-public",
+      "coordinate": "com.aliyun.odps:odps-sdk-core:0.62.0-public",
       "classifier": "",
-      "sha256": "fa52ee09d2f1ac1c357703b1ec74b53176f648197ded20be5adb696e818b5ec8",
+      "sha256": "2caaaad4ad2f7b73fd48d86eebf1ee6bec56fbd01ccf99f80d5c005c35adf82b",
       "licenses": [
         "The Apache Software License, Version 2.0"
       ],
@@ -269,19 +269,20 @@
         "http://www.apache.org/licenses/LICENSE-2.0.txt"
       ],
       "files": [
-        "com.aliyun.odps_odps-sdk-core_0.61.2-public/source-attributions.txt",
-        "Apache-2.0.txt"
+        "com.aliyun.odps_odps-sdk-core_0.62.0-public/source-attributions.txt",
+        "Apache-2.0.txt",
+        "com.aliyun.odps_odps-sdk-core_0.62.0-public/upstream.pom"
       ],
-      "source_url": "https://repo.maven.apache.org/maven2/com/aliyun/odps/odps-sdk-core/0.61.2-public/odps-sdk-core-0.61.2-public-sources.jar",
+      "source_url": "https://repo.maven.apache.org/maven2/com/aliyun/odps/odps-sdk-core/0.62.0-public/odps-sdk-core-0.62.0-public-sources.jar",
       "source_available": true,
-      "source_sha256": "c02307196b8cb0e8cfe3373192eb75dd2e4133354dd8dbf79ee58e3401e9129c",
+      "source_sha256": "56e1948601cbe805331a7ad5d91c4dddc103474451c63d8a2460f92c5c63775b",
       "status": "documented",
-      "notes": ""
+      "notes": "Exact Central binary/source legal material; redistribution approval remains separate."
     },
     {
-      "coordinate": "com.aliyun.odps:odps-sdk-simplexml:0.61.2-public",
+      "coordinate": "com.aliyun.odps:odps-sdk-simplexml:0.62.0-public",
       "classifier": "",
-      "sha256": "554028533aa63012a2da92cf0615da2bc6beef9509d3521e159008dda4f08ea8",
+      "sha256": "9d8a9b7db73686e4bee6aef76ac2aa8f57c754f67dd93dbe71ea7889f5b8082c",
       "licenses": [
         "The Apache Software License, Version 2.0"
       ],
@@ -289,19 +290,20 @@
         "http://www.apache.org/licenses/LICENSE-2.0.txt"
       ],
       "files": [
-        "com.aliyun.odps_odps-sdk-simplexml_0.61.2-public/source-attributions.txt",
-        "Apache-2.0.txt"
+        "com.aliyun.odps_odps-sdk-simplexml_0.62.0-public/source-attributions.txt",
+        "Apache-2.0.txt",
+        "com.aliyun.odps_odps-sdk-simplexml_0.62.0-public/upstream.pom"
       ],
-      "source_url": "https://repo.maven.apache.org/maven2/com/aliyun/odps/odps-sdk-simplexml/0.61.2-public/odps-sdk-simplexml-0.61.2-public-sources.jar",
+      "source_url": "https://repo.maven.apache.org/maven2/com/aliyun/odps/odps-sdk-simplexml/0.62.0-public/odps-sdk-simplexml-0.62.0-public-sources.jar",
       "source_available": true,
-      "source_sha256": "ca2721fe6b030e210b207b6b6672fb123c9780cfeb9252aafcc5cb36890a3d4a",
+      "source_sha256": "f10ecf0bc61acf07b2f661cf8441c518cbdcc0884821c34e9c1bfe7358523136",
       "status": "documented",
-      "notes": ""
+      "notes": "Exact Central binary/source legal material; redistribution approval remains separate."
     },
     {
-      "coordinate": "com.aliyun.odps:odps-arrow-helper:0.61.2-public",
+      "coordinate": "com.aliyun.odps:odps-arrow-helper:0.62.0-public",
       "classifier": "",
-      "sha256": "d734fd15209e65a4a8227c485980ff71548864d293ba547d0126fc61e8b3433e",
+      "sha256": "8b33b9d9498085eb5cafbe7d11e8132743f52c516ba35c7205298d0560472009",
       "licenses": [
         "The Apache Software License, Version 2.0"
       ],
@@ -309,19 +311,145 @@
         "http://www.apache.org/licenses/LICENSE-2.0.txt"
       ],
       "files": [
-        "com.aliyun.odps_odps-arrow-helper_0.61.2-public/source-attributions.txt",
-        "Apache-2.0.txt"
+        "com.aliyun.odps_odps-arrow-helper_0.62.0-public/source-attributions.txt",
+        "Apache-2.0.txt",
+        "com.aliyun.odps_odps-arrow-helper_0.62.0-public/upstream.pom"
       ],
-      "source_url": "https://repo.maven.apache.org/maven2/com/aliyun/odps/odps-arrow-helper/0.61.2-public/odps-arrow-helper-0.61.2-public-sources.jar",
+      "source_url": "https://repo.maven.apache.org/maven2/com/aliyun/odps/odps-arrow-helper/0.62.0-public/odps-arrow-helper-0.62.0-public-sources.jar",
       "source_available": true,
-      "source_sha256": "b8a00879343c614c53ef99c0aed0d3a632c53121d42dc6cab3ea9df0d8bf617f",
+      "source_sha256": "24e62bb0ec1bcf0cd0a96a1a7c577a11d2f3f6dd73273773d65a8343fe8386bc",
       "status": "documented",
-      "notes": ""
+      "notes": "Exact Central binary/source legal material; redistribution approval remains separate."
     },
     {
-      "coordinate": "com.aliyun.odps:odps-sdk-storage-api:0.61.2-public",
+      "coordinate": "org.bytedeco:lz4:1.9.4-1.5.8",
       "classifier": "",
-      "sha256": "01080f3ce57575481c45c6976c9a29305536067b83074146cdd6a89af8958cf1",
+      "sha256": "1174de8754d3e7ad94eb3d79c416a5efe5639c0e93e804db744f2b467c689059",
+      "licenses": [
+        "Apache License, Version 2.0",
+        "GNU General Public License (GPL) version 2, or any later version",
+        "GPLv2 with Classpath exception"
+      ],
+      "license_urls": [
+        "http://www.apache.org/licenses/LICENSE-2.0",
+        "http://www.gnu.org/licenses/",
+        "http://www.gnu.org/software/classpath/license.html"
+      ],
+      "files": [
+        "org.bytedeco_lz4_1.9.4-1.5.8/source-attributions.txt",
+        "Apache-2.0.txt",
+        "org.bytedeco_lz4_1.9.4-1.5.8/upstream.pom"
+      ],
+      "source_url": "https://repo.maven.apache.org/maven2/org/bytedeco/lz4/1.9.4-1.5.8/lz4-1.9.4-1.5.8-sources.jar",
+      "source_available": true,
+      "source_sha256": "032f3b4ce683944838ab269d7e8ecd15eb4e463d7a9373bf42bcff0bdee88900",
+      "status": "documented",
+      "notes": "Exact Central binary/source legal material; redistribution approval remains separate."
+    },
+    {
+      "coordinate": "org.bytedeco:javacpp:1.5.8",
+      "classifier": "",
+      "sha256": "27d5eaf8f4433f6404aae0ad34cdbbfac75174e244c11d38222e0d075af33863",
+      "licenses": [
+        "Apache License, Version 2.0",
+        "GNU General Public License (GPL) version 2, or any later version",
+        "GPLv2 with Classpath exception"
+      ],
+      "license_urls": [
+        "http://www.apache.org/licenses/LICENSE-2.0",
+        "http://www.gnu.org/licenses/",
+        "http://www.gnu.org/software/classpath/license.html"
+      ],
+      "files": [
+        "org.bytedeco_javacpp_1.5.8/source-attributions.txt",
+        "Apache-2.0.txt",
+        "org.bytedeco_javacpp_1.5.8/upstream.pom"
+      ],
+      "source_url": "https://repo.maven.apache.org/maven2/org/bytedeco/javacpp/1.5.8/javacpp-1.5.8-sources.jar",
+      "source_available": true,
+      "source_sha256": "7abe599355dc86ff0977579205a2f6494b99ea063d5e229c3f11fe8a8a5ff210",
+      "status": "documented",
+      "notes": "Exact Central binary/source legal material; redistribution approval remains separate."
+    },
+    {
+      "coordinate": "org.bytedeco:lz4:1.9.4-1.5.8",
+      "classifier": "linux-x86_64",
+      "sha256": "b86a6891d3731d405c440d0d2a991d44801d1ab6b10b9152c46ff3392918cc88",
+      "licenses": [
+        "Apache License, Version 2.0",
+        "GNU General Public License (GPL) version 2, or any later version",
+        "GPLv2 with Classpath exception"
+      ],
+      "license_urls": [
+        "http://www.apache.org/licenses/LICENSE-2.0",
+        "http://www.gnu.org/licenses/",
+        "http://www.gnu.org/software/classpath/license.html"
+      ],
+      "files": [
+        "org.bytedeco_lz4_1.9.4-1.5.8/source-attributions.txt",
+        "Apache-2.0.txt",
+        "org.bytedeco_lz4_1.9.4-1.5.8/upstream.pom"
+      ],
+      "source_url": "https://repo.maven.apache.org/maven2/org/bytedeco/lz4/1.9.4-1.5.8/lz4-1.9.4-1.5.8-sources.jar",
+      "source_available": true,
+      "source_sha256": "032f3b4ce683944838ab269d7e8ecd15eb4e463d7a9373bf42bcff0bdee88900",
+      "status": "documented",
+      "notes": "Exact Central binary/source legal material; redistribution approval remains separate."
+    },
+    {
+      "coordinate": "org.bytedeco:lz4:1.9.4-1.5.8",
+      "classifier": "macosx-x86_64",
+      "sha256": "519e23fcf554981aaee3754f0ee4cf960940b7d0bface8482e1a1b226a22dc0b",
+      "licenses": [
+        "Apache License, Version 2.0",
+        "GNU General Public License (GPL) version 2, or any later version",
+        "GPLv2 with Classpath exception"
+      ],
+      "license_urls": [
+        "http://www.apache.org/licenses/LICENSE-2.0",
+        "http://www.gnu.org/licenses/",
+        "http://www.gnu.org/software/classpath/license.html"
+      ],
+      "files": [
+        "org.bytedeco_lz4_1.9.4-1.5.8/source-attributions.txt",
+        "Apache-2.0.txt",
+        "org.bytedeco_lz4_1.9.4-1.5.8/upstream.pom"
+      ],
+      "source_url": "https://repo.maven.apache.org/maven2/org/bytedeco/lz4/1.9.4-1.5.8/lz4-1.9.4-1.5.8-sources.jar",
+      "source_available": true,
+      "source_sha256": "032f3b4ce683944838ab269d7e8ecd15eb4e463d7a9373bf42bcff0bdee88900",
+      "status": "documented",
+      "notes": "Exact Central binary/source legal material; redistribution approval remains separate."
+    },
+    {
+      "coordinate": "org.bytedeco:lz4:1.9.4-1.5.8",
+      "classifier": "macosx-arm64",
+      "sha256": "fc5d33b1427a46a45f3bd620e732157a55402c5ace4d747620fb3a9de1608677",
+      "licenses": [
+        "Apache License, Version 2.0",
+        "GNU General Public License (GPL) version 2, or any later version",
+        "GPLv2 with Classpath exception"
+      ],
+      "license_urls": [
+        "http://www.apache.org/licenses/LICENSE-2.0",
+        "http://www.gnu.org/licenses/",
+        "http://www.gnu.org/software/classpath/license.html"
+      ],
+      "files": [
+        "org.bytedeco_lz4_1.9.4-1.5.8/source-attributions.txt",
+        "Apache-2.0.txt",
+        "org.bytedeco_lz4_1.9.4-1.5.8/upstream.pom"
+      ],
+      "source_url": "https://repo.maven.apache.org/maven2/org/bytedeco/lz4/1.9.4-1.5.8/lz4-1.9.4-1.5.8-sources.jar",
+      "source_available": true,
+      "source_sha256": "032f3b4ce683944838ab269d7e8ecd15eb4e463d7a9373bf42bcff0bdee88900",
+      "status": "documented",
+      "notes": "Exact Central binary/source legal material; redistribution approval remains separate."
+    },
+    {
+      "coordinate": "com.aliyun.odps:odps-sdk-storage-api:0.62.0-public",
+      "classifier": "",
+      "sha256": "e44602389274f91d82d44d2415f3fb71535271ec755e2c4bf85bc3729a29aa67",
       "licenses": [
         "The Apache Software License, Version 2.0"
       ],
@@ -329,14 +457,15 @@
         "http://www.apache.org/licenses/LICENSE-2.0.txt"
       ],
       "files": [
-        "com.aliyun.odps_odps-sdk-storage-api_0.61.2-public/source-attributions.txt",
-        "Apache-2.0.txt"
+        "com.aliyun.odps_odps-sdk-storage-api_0.62.0-public/source-attributions.txt",
+        "Apache-2.0.txt",
+        "com.aliyun.odps_odps-sdk-storage-api_0.62.0-public/upstream.pom"
       ],
-      "source_url": "https://repo.maven.apache.org/maven2/com/aliyun/odps/odps-sdk-storage-api/0.61.2-public/odps-sdk-storage-api-0.61.2-public-sources.jar",
+      "source_url": "https://repo.maven.apache.org/maven2/com/aliyun/odps/odps-sdk-storage-api/0.62.0-public/odps-sdk-storage-api-0.62.0-public-sources.jar",
       "source_available": true,
-      "source_sha256": "9ad96cc10591b2bf4d08798d6fbe030cc4291bd89be4b883c262c98c46affa5a",
+      "source_sha256": "4a1a93d29b3675959e1e358212005c572f26b1d5bf79d506ef416176671d997c",
       "status": "documented",
-      "notes": ""
+      "notes": "Exact Central binary/source legal material; redistribution approval remains separate."
     },
     {
       "coordinate": "commons-codec:commons-codec:1.18.0",
@@ -743,9 +872,9 @@
       "notes": ""
     },
     {
-      "coordinate": "com.aliyun.odps:odps-sdk-commons:0.61.2-public",
+      "coordinate": "com.aliyun.odps:odps-sdk-commons:0.62.0-public",
       "classifier": "",
-      "sha256": "1e50bf68c71e9858924357fc4e2bbf921cea1231fa62301c4320117cab0a36d8",
+      "sha256": "b7155b26e6ecc54755c1d44feddb2dcf664275a2ba2e41410b63f2356d865bc4",
       "licenses": [
         "The Apache Software License, Version 2.0"
       ],
@@ -753,14 +882,15 @@
         "http://www.apache.org/licenses/LICENSE-2.0.txt"
       ],
       "files": [
-        "com.aliyun.odps_odps-sdk-commons_0.61.2-public/source-attributions.txt",
-        "Apache-2.0.txt"
+        "com.aliyun.odps_odps-sdk-commons_0.62.0-public/source-attributions.txt",
+        "Apache-2.0.txt",
+        "com.aliyun.odps_odps-sdk-commons_0.62.0-public/upstream.pom"
       ],
-      "source_url": "https://repo.maven.apache.org/maven2/com/aliyun/odps/odps-sdk-commons/0.61.2-public/odps-sdk-commons-0.61.2-public-sources.jar",
+      "source_url": "https://repo.maven.apache.org/maven2/com/aliyun/odps/odps-sdk-commons/0.62.0-public/odps-sdk-commons-0.62.0-public-sources.jar",
       "source_available": true,
-      "source_sha256": "cbe0746609276ade869b254d909db46075e2b3014a171aedb2d7b3cd8589a2fe",
+      "source_sha256": "48127eec7608b7f3fa3feee8091bf0bfd3a0a71c182f55130e9d28a2072b186a",
       "status": "documented",
-      "notes": ""
+      "notes": "Exact Central binary/source legal material; redistribution approval remains separate."
     },
     {
       "coordinate": "commons-logging:commons-logging:1.2",
@@ -826,9 +956,9 @@
       "notes": ""
     },
     {
-      "coordinate": "com.aliyun.odps:odps-sdk-table-api:0.61.2-public",
+      "coordinate": "com.aliyun.odps:odps-sdk-table-api:0.62.0-public",
       "classifier": "",
-      "sha256": "b9e052101fbb3ca1fa59074d2a7d42a4aa52f637d43b8316c06881c57cc9df1a",
+      "sha256": "6e329e4ac12ecea68edad95f352f951023a0b5e1cf0494c233fac4563ce0e984",
       "licenses": [
         "The Apache Software License, Version 2.0"
       ],
@@ -836,14 +966,15 @@
         "http://www.apache.org/licenses/LICENSE-2.0.txt"
       ],
       "files": [
-        "com.aliyun.odps_odps-sdk-table-api_0.61.2-public/source-attributions.txt",
-        "Apache-2.0.txt"
+        "com.aliyun.odps_odps-sdk-table-api_0.62.0-public/source-attributions.txt",
+        "Apache-2.0.txt",
+        "com.aliyun.odps_odps-sdk-table-api_0.62.0-public/upstream.pom"
       ],
-      "source_url": "https://repo.maven.apache.org/maven2/com/aliyun/odps/odps-sdk-table-api/0.61.2-public/odps-sdk-table-api-0.61.2-public-sources.jar",
+      "source_url": "https://repo.maven.apache.org/maven2/com/aliyun/odps/odps-sdk-table-api/0.62.0-public/odps-sdk-table-api-0.62.0-public-sources.jar",
       "source_available": true,
-      "source_sha256": "c9025abca97eb2fe308f0dcb3031086fa1dd98d34f8db89214ab665185c3ccba",
+      "source_sha256": "fe8bc4ac7469ec48dc39f0dac7c1073cebc73b3e040bb9fb1c1f8fdd3b50a8c6",
       "status": "documented",
-      "notes": ""
+      "notes": "Exact Central binary/source legal material; redistribution approval remains separate."
     },
     {
       "coordinate": "com.squareup.okhttp3:okhttp:4.12.0",

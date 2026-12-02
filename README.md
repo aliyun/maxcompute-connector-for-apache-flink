@@ -6,7 +6,7 @@ DataStream API and Catalog integration.
 [![Connector verification](https://github.com/aliyun/maxcompute-connector-for-apache-flink/actions/workflows/ci.yml/badge.svg)](https://github.com/aliyun/maxcompute-connector-for-apache-flink/actions/workflows/ci.yml)
 
 The supported build baselines are **Flink 1.16.3 / 1.17.2 / 1.18.1 / 1.20.4,
-JDK 17, Maven 3.9 and MaxCompute Java SDK 0.61.2-public**. Java 8 bytecode is a compiler
+JDK 17, Maven 3.9 and MaxCompute Java SDK 0.62.0-public**. Java 8 bytecode is a compiler
 target; other Flink/JDK combinations require separate acceptance.
 
 ## Get started
@@ -56,17 +56,17 @@ dependencies from Maven Central. These commands run offline tests and verify the
 packaged JAR in an isolated consumer; they require no MaxCompute credentials,
 Docker or signing keys.
 
-For Connector release `1.0.1`, the resulting deployment artifacts are:
+For Connector release `1.0.2`, the resulting deployment artifacts are:
 
 | Flink runtime line | Shaded JAR |
 | --- | --- |
-| 1.16 | `flink/1.16/target/flink-connector-maxcompute-1.0.1-1.16-shaded.jar` |
-| 1.17 | `flink/1.17/target/flink-connector-maxcompute-1.0.1-1.17-shaded.jar` |
-| 1.18 | `flink/1.18/target/flink-connector-maxcompute-1.0.1-1.18-shaded.jar` |
-| 1.20 | `flink/1.20/target/flink-connector-maxcompute-1.0.1-1.20-shaded.jar` |
+| 1.16 | `flink/1.16/target/flink-connector-maxcompute-1.0.2-1.16-shaded.jar` |
+| 1.17 | `flink/1.17/target/flink-connector-maxcompute-1.0.2-1.17-shaded.jar` |
+| 1.18 | `flink/1.18/target/flink-connector-maxcompute-1.0.2-1.18-shaded.jar` |
+| 1.20 | `flink/1.20/target/flink-connector-maxcompute-1.0.2-1.20-shaded.jar` |
 
 Use the file ending in `-shaded.jar` for cluster installation. The JAR without that
-suffix does not bundle the SDK dependencies. The Connector release (`1.0.1`) and
+suffix does not bundle the SDK dependencies. The Connector release (`1.0.2`) and
 Flink runtime line (`1.16`, `1.17`, `1.18` or `1.20`) are separate parts of the artifact
 version. See [multi-version builds](docs/multi-version.md) for source sharing and
 the complete verification matrix.
@@ -77,7 +77,7 @@ Set `FLINK_HOME` to your Flink installation directory and copy the matching shad
 JAR into its `lib/` directory. For example, for Flink 1.20:
 
 ```sh
-cp flink/1.20/target/flink-connector-maxcompute-1.0.1-1.20-shaded.jar "$FLINK_HOME/lib/"
+cp flink/1.20/target/flink-connector-maxcompute-1.0.2-1.20-shaded.jar "$FLINK_HOME/lib/"
 ```
 
 Install the same JAR on the JobManager, every TaskManager and any separate SQL

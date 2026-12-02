@@ -11,18 +11,18 @@ spec.loader.exec_module(publish)
 
 class PublicationIdentityTest(unittest.TestCase):
     def test_accepts_parent_and_four_runtime_coordinates(self):
-        expected = publish.expected_coordinates('v1.0.1')
+        expected = publish.expected_coordinates('v1.0.2')
         self.assertEqual(5, len(expected))
-        self.assertIn('pkg:maven/com.aliyun.odps/flink-connector-maxcompute@1.0.1-1.18', expected)
-        self.assertIn('pkg:maven/com.aliyun.odps/flink-connector-maxcompute@1.0.1-1.20', expected)
+        self.assertIn('pkg:maven/com.aliyun.odps/flink-connector-maxcompute@1.0.2-1.18', expected)
+        self.assertIn('pkg:maven/com.aliyun.odps/flink-connector-maxcompute@1.0.2-1.20', expected)
 
     def test_rejects_mutable_or_malformed_versions(self):
-        for tag in ('main', 'v1.0.1-SNAPSHOT', '../v1.0.1', 'v1.0'):
+        for tag in ('main', 'v1.0.2-SNAPSHOT', '../v1.0.2', 'v1.0'):
             with self.assertRaises(ValueError):
                 publish.expected_coordinates(tag)
 
     def test_rejects_incomplete_or_wrong_release_bundles(self):
-        expected = publish.expected_coordinates('v1.0.1')
+        expected = publish.expected_coordinates('v1.0.2')
         status = {'deploymentId': 'deployment', 'deploymentState': 'VALIDATED', 'purls': list(expected)}
         self.assertEqual('VALIDATED', publish.validate_status(status, 'deployment', expected))
         for purls in (list(expected)[:-1], list(publish.expected_coordinates('v1.0.0'))):
