@@ -22,9 +22,11 @@ import static org.junit.Assert.*;
 
 import com.aliyun.odps.table.DataSchema;
 import com.aliyun.odps.table.TableIdentifier;
+import com.aliyun.odps.table.write.WriterCommitMessage;
 
 import org.apache.flink.configuration.Configuration;
 import org.apache.flink.odps.sink.event.SinkTaskEvent;
+import org.apache.flink.odps.sink.event.TaskAckEvent;
 import org.apache.flink.odps.sink.utils.AsyncExecuteThread;
 import org.apache.flink.odps.sink.utils.ActiveSessionInfo;
 import org.apache.flink.odps.util.OdpsConf;
@@ -33,9 +35,13 @@ import org.apache.flink.runtime.messages.Acknowledge;
 import org.apache.flink.runtime.operators.coordination.OperatorCoordinator;
 import org.junit.Test;
 
+import java.io.IOException;
 import java.lang.reflect.*;
 import java.util.*;
 import java.util.concurrent.*;
+
+import static org.apache.flink.odps.table.OdpsOptions.RETRY_DELAY_MILLIS;
+import static org.apache.flink.odps.table.OdpsOptions.RETRY_MAX_TIMES;
 
 /** A finished task must not receive checkpoint ACKs; pending-end tasks still need them. */
 public class CachedCoordinatorAckContractTest {
@@ -145,6 +151,74 @@ public class CachedCoordinatorAckContractTest {
     }
 
     @Test(timeout = 5000)
+    public void retriesTransientCommitAgainstSameSession() throws Exception {
+        try (StubCoordinator coordinator = startCommitCoordinator()) {
+            coordinator.failFirstCommit = true;
+            coordinator.nextCommit().execute();
+            assertEquals(Arrays.asList("original", "original"), coordinator.commitAttempts);
+            assertTrue(coordinator.requests.isEmpty());
+        }
+    }
+
+    @Test(timeout = 5000)
+    public void replacementWaitsForEveryOriginalWriterAfterEndOfInput() throws Exception {
+        try (StubCoordinator coordinator = startCommitCoordinator()) {
+            AsyncExecuteThread.CommitRequest original = coordinator.nextCommit();
+            coordinator.reportEndOfInput(0);
+            coordinator.reportEndOfInput(1);
+            original.requestDone(new IOException("Original session unavailable"));
+            coordinator.drain();
+
+            assertEquals(1, coordinator.requests.size());
+            AsyncExecuteThread.BootstrapRequest replacement =
+                    (AsyncExecuteThread.BootstrapRequest) coordinator.requests.remove(0);
+            replacement.requestDone(null, "replacement");
+            coordinator.drain();
+            assertEquals(new HashSet<>(Arrays.asList(0, 1)),
+                    coordinator.acknowledged("replacement", false));
+
+            coordinator.reportWrite(0, "replacement");
+            assertTrue("The first replay cannot commit a shared session", coordinator.requests.isEmpty());
+            coordinator.reportWrite(1, "replacement");
+            AsyncExecuteThread.CommitRequest replay = coordinator.nextCommit();
+            assertEquals("replacement", replay.getSessionId());
+            replay.requestDone(null);
+            coordinator.drain();
+            assertEquals(new HashSet<>(Arrays.asList(0, 1)),
+                    coordinator.acknowledged("replacement", true));
+        }
+    }
+
+    private StubCoordinator startCommitCoordinator() throws Exception {
+        OperatorCoordinator.Context context =
+                (OperatorCoordinator.Context)
+                        Proxy.newProxyInstance(
+                                getClass().getClassLoader(),
+                                new Class<?>[] {OperatorCoordinator.Context.class},
+                                (proxy, method, args) -> {
+                                    if (method.getName().equals("currentParallelism")) return 3;
+                                    if (method.getName().equals("failJob")) {
+                                        throw new AssertionError("Unexpected coordinator failure",
+                                                (Throwable) args[0]);
+                                    }
+                                    return null;
+                                });
+        StubCoordinator coordinator = new StubCoordinator(context);
+        coordinator.start();
+        try {
+            coordinator.configure(new int[3]);
+            coordinator.clearCompletionMarkers();
+            coordinator.inputCommitted(2, Long.MAX_VALUE);
+            coordinator.reportWrite(0, "original");
+            coordinator.reportWrite(1, "original");
+            return coordinator;
+        } catch (Exception | AssertionError failure) {
+            coordinator.close();
+            throw failure;
+        }
+    }
+
+    @Test(timeout = 5000)
     public void checkpointCompletionBeforeLastWriterDoesNotLoseParticipants() throws Exception {
         List<Throwable> failures = new CopyOnWriteArrayList<>();
         OperatorCoordinator.Context context =
@@ -184,10 +258,14 @@ public class CachedCoordinatorAckContractTest {
 
     private static final class StubCoordinator extends FileCachedInsertCoordinator {
         private final List<AsyncExecuteThread.ExecuteRequest> requests = new ArrayList<>();
+        private final List<String> commitAttempts = new ArrayList<>();
+        private final Map<Integer, List<TaskAckEvent>> acknowledgedEvents = new HashMap<>();
+        private boolean failFirstCommit;
+
         StubCoordinator(OperatorCoordinator.Context context) {
             super(
                     "cached-ack",
-                    new Configuration(),
+                    new Configuration().set(RETRY_DELAY_MILLIS, 1L).set(RETRY_MAX_TIMES, 2),
                     context,
                     new OdpsConf("test", "test", "http://127.0.0.1:1", "test_project"),
                     TableIdentifier.of("test_project", "default", "table"),
@@ -220,6 +298,56 @@ public class CachedCoordinatorAckContractTest {
         @Override
         protected void addExecuteRequest(String partition, AsyncExecuteThread.ExecuteRequest request) {
             requests.add(request);
+        }
+
+        @Override
+        protected void commitWriteSession(
+                List<WriterCommitMessage> messages, String partition, String session, long rows)
+                throws IOException {
+            commitAttempts.add(session);
+            if (failFirstCommit && commitAttempts.size() == 1) {
+                throw new IOException("Transient capacity rejection");
+            }
+        }
+
+        AsyncExecuteThread.CommitRequest nextCommit() {
+            assertEquals(1, requests.size());
+            return (AsyncExecuteThread.CommitRequest) requests.remove(0);
+        }
+
+        void reportWrite(int task, String session) throws Exception {
+            org.apache.flink.odps.sink.utils.WriterStatus status =
+                    new org.apache.flink.odps.sink.utils.WriterStatus();
+            status.setPartitionSpec("ds='current'");
+            status.setSessionId(session);
+            status.setTotalRecords(1);
+            executor.submit(
+                            () -> handleCommitEvent(SinkTaskEvent.builder().taskID(task)
+                                    .checkpointID(Long.MAX_VALUE).writeSuccess(true)
+                                    .writeStatus(Collections.singletonList(status)).build()),
+                            "bounded write")
+                    .get();
+        }
+
+        void reportEndOfInput(int task) throws Exception {
+            executor.submit(
+                            () -> handleEndInputEvent(SinkTaskEvent.builder().taskID(task)
+                                    .checkpointID(Long.MAX_VALUE).endInput(true).build()),
+                            "end input before replacement")
+                    .get();
+        }
+
+        Set<Integer> acknowledged(String session, boolean committed) {
+            Set<Integer> recipients = new HashSet<>();
+            acknowledgedEvents.forEach((task, events) -> {
+                long matching = events.stream().filter(event ->
+                        session.equals(event.getSessionId()) && event.isCommitted() == committed).count();
+                if (matching != 0) {
+                    assertEquals(1, matching);
+                    recipients.add(task);
+                }
+            });
+            return recipients;
         }
 
         void addPendingSession(long checkpoint) {
@@ -259,6 +387,8 @@ public class CachedCoordinatorAckContractTest {
                                         new Class<?>[] {OperatorCoordinator.SubtaskGateway.class},
                                         (proxy, method, args) -> {
                                             if (method.getName().equals("sendEvent")) {
+                                                acknowledgedEvents.computeIfAbsent(task, k -> new ArrayList<>())
+                                                        .add((TaskAckEvent) args[0]);
                                                 delivered[task]++;
                                                 return CompletableFuture.completedFuture(
                                                         Acknowledge.get());
