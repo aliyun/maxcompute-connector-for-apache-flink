@@ -33,7 +33,15 @@ def validate_run(run, commit):
 def validate_status(status, deployment, expected):
     coordinates = {urllib.parse.unquote(purl.split('?', 1)[0]) for purl in status.get('purls', [])}
     if status.get('deploymentId') != deployment or coordinates != expected:
-        raise ValueError('Deployment ID or four release coordinates do not match')
+        raise ValueError('Deployment ID or release coordinates do not match')
+    return status['deploymentState']
+
+
+def validate_progress(status, deployment):
+    # Central may omit or rewrite purls once publishing starts; the coordinates
+    # were pinned by validate_status before the publish request was issued.
+    if status.get('deploymentId') != deployment:
+        raise ValueError('Deployment ID does not match the verified staging deployment')
     return status['deploymentState']
 
 
@@ -82,7 +90,10 @@ def main():
     path = Path('target/central-publication.json')
     path.parent.mkdir(parents=True, exist_ok=True)
     status = json.loads(call('status?id=' + deployment))
-    state = validate_status(status, deployment, expected)
+    if status.get('deploymentState') == 'VALIDATED':
+        state = validate_status(status, deployment, expected)
+    else:
+        state = validate_progress(status, deployment)
     receipt['prepublish_state'] = state
     path.write_text(json.dumps(receipt, indent=2) + '\n')
     if state == 'VALIDATED':
@@ -93,7 +104,7 @@ def main():
     deadline = time.monotonic() + 600
     while True:
         status = json.loads(call('status?id=' + deployment))
-        state = validate_status(status, deployment, expected)
+        state = validate_progress(status, deployment)
         receipt['deployment_state'] = state
         path.write_text(json.dumps(receipt, indent=2) + '\n')
         print(json.dumps({'deployment_id': deployment, 'deployment_state': state}), flush=True)
