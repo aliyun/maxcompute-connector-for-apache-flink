@@ -52,7 +52,9 @@ Passing offline/SPI tests does not prove service acceptance or a published artif
 The hosted verification jobs cache Maven dependencies per Flink line and seed
 a cold line from the previous shared cache when available. They limit concurrent
 downloads and configure HTTP retries for the Resolver versions used by Maven 3.9
-and 3.10. Test and coverage failures still fail the job.
+and 3.10. The CI profile allows dependencies and build plugins to fall back to
+Maven Central's alternate HTTPS endpoint. Test and coverage failures still fail
+the job.
 
 ## Skip automatic Connector verification for one change
 
