@@ -40,6 +40,15 @@ class PublicationIdentityTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 publish.validate_run(dict(run, **change), 'commit')
 
+    def test_progress_tolerates_rewritten_purls_but_pins_deployment(self):
+        for state in ('PUBLISHING', 'PUBLISHED'):
+            for purls in ([], ['pkg:maven/com.aliyun.odps/other@1.0.2']):
+                status = {'deploymentId': 'deployment', 'deploymentState': state, 'purls': purls}
+                self.assertEqual(state, publish.validate_progress(status, 'deployment'))
+        with self.assertRaises(ValueError):
+            publish.validate_progress({'deploymentId': 'another', 'deploymentState': 'PUBLISHED'},
+                                      'deployment')
+
 
 if __name__ == '__main__':
     unittest.main()
