@@ -7,6 +7,12 @@ on:
   workflow_call:
 permissions:
   contents: read
+env:
+  # Maven Central can throttle cold Flink dependency downloads.
+  MAVEN_OPTS: >-
+    -Daether.connector.basic.threads=2
+    -Daether.connector.http.retryHandler.count=6
+    -Daether.transport.http.retryHandler.count=6
 concurrency:
   group: connector-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
@@ -39,6 +45,8 @@ jobs:
 
   public-candidate:
     needs: source-checks
+    env: &central-resolution
+      MAVEN_ARGS: -ntp -Pcentral-ci-fallback
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -50,7 +58,20 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+      - &setup-java
+        id: setup-java
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+          cache-dependency-path: |
+            pom.xml
+            flink/${{ matrix.flink }}/pom.xml
+      - &seed-maven-cache
+        name: Seed a cold Flink cache from the shared Maven cache
+        if: steps.setup-java.outputs.cache-hit != 'true'
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
           java-version: '17'
@@ -79,6 +100,7 @@ jobs:
 
   emulator:
     needs: source-checks
+    env: *central-resolution
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -90,14 +112,8 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
-        with:
-          distribution: temurin
-          java-version: '17'
-          cache: maven
-          cache-dependency-path: |
-            pom.xml
-            flink/*/pom.xml
+      - *setup-java
+      - *seed-maven-cache
       - name: Verify Docker SQL, fault recovery and production coverage
         run: |
           python3 tools/run-emulator-tests.py --flink-line ${{ matrix.flink }} \

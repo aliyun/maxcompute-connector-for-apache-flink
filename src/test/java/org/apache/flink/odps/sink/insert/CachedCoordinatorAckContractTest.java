@@ -27,6 +27,7 @@ import org.apache.flink.configuration.Configuration;
 import org.apache.flink.odps.sink.event.SinkTaskEvent;
 import org.apache.flink.odps.sink.utils.AsyncExecuteThread;
 import org.apache.flink.odps.sink.utils.ActiveSessionInfo;
+import org.apache.flink.odps.sink.utils.WriterStatus;
 import org.apache.flink.odps.util.OdpsConf;
 import org.apache.flink.odps.util.OdpsMetaDataProvider;
 import org.apache.flink.runtime.messages.Acknowledge;
@@ -39,6 +40,40 @@ import java.util.concurrent.*;
 
 /** A finished task must not receive checkpoint ACKs; pending-end tasks still need them. */
 public class CachedCoordinatorAckContractTest {
+    @Test(timeout = 5000)
+    public void boundedCommitAcknowledgesOnlyItsWriters() throws Exception {
+        List<Throwable> failures = new CopyOnWriteArrayList<>();
+        OperatorCoordinator.Context context =
+                (OperatorCoordinator.Context)
+                        Proxy.newProxyInstance(
+                                getClass().getClassLoader(),
+                                new Class<?>[] {OperatorCoordinator.Context.class},
+                                (proxy, method, args) -> {
+                                    if (method.getName().equals("currentParallelism")) return 3;
+                                    if (method.getName().equals("failJob"))
+                                        failures.add((Throwable) args[0]);
+                                    return null;
+                                });
+        try (StubCoordinator coordinator = new StubCoordinator(context)) {
+            coordinator.start();
+            int[] delivered = new int[3];
+            coordinator.configure(delivered);
+            coordinator.clearCompletionMarkers();
+            coordinator.inputCommitted(0, Long.MAX_VALUE);
+            coordinator.reportBoundedWrite(1);
+            coordinator.reportBoundedWrite(2);
+
+            assertEquals(1, coordinator.requests.size());
+            AsyncExecuteThread.CommitRequest commit =
+                    (AsyncExecuteThread.CommitRequest) coordinator.requests.get(0);
+            commit.requestDone(null);
+            coordinator.drain();
+
+            assertArrayEquals(new int[] {0, 1, 1}, delivered);
+            assertTrue(failures.toString(), failures.isEmpty());
+        }
+    }
+
     @Test(timeout = 5000)
     public void endedEmptyTaskRetainsTheSharedSessionsCheckpoint() throws Exception {
         OperatorCoordinator.Context context =
@@ -288,6 +323,19 @@ public class CachedCoordinatorAckContractTest {
                                     .taskID(task).checkpointID(checkpoint)
                                     .endInput(true).inputCommitted(true).build()),
                             "fully committed input")
+                    .get();
+        }
+
+        void reportBoundedWrite(int task) throws Exception {
+            WriterStatus status = new WriterStatus();
+            status.setPartitionSpec("ds='current'");
+            status.setSessionId("session");
+            status.setTotalRecords(1);
+            executor.submit(
+                            () -> handleCommitEvent(SinkTaskEvent.builder()
+                                    .taskID(task).checkpointID(Long.MAX_VALUE).writeSuccess(true)
+                                    .writeStatus(Collections.singletonList(status)).build()),
+                            "bounded write")
                     .get();
         }
 
