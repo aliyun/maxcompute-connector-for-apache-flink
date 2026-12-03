@@ -319,12 +319,16 @@ public class FileCachedInsertCoordinator extends OdpsWriteCoordinator {
                 @Override
                 public void execute() throws IOException {
                     // Reopening the same session observes a commit whose response was lost.
-                    OdpsUtils.executeWithRetry(() -> {
-                        if (generation == attemptGeneration) {
-                            commitWriteSession(commitMessages, partition, sessionId, rowCount);
+                    boolean committed = OdpsUtils.executeWithRetry(() -> {
+                        if (generation != attemptGeneration) {
+                            return false;
                         }
-                        return null;
+                        commitWriteSession(commitMessages, partition, sessionId, rowCount);
+                        return true;
                     }, conf.get(RETRY_MAX_TIMES), conf.get(RETRY_DELAY_MILLIS));
+                    if (!committed || generation != attemptGeneration) {
+                        throw new AsyncExecuteThread.RequestCancelledException();
+                    }
 
                     AtomicLong committedRows = commitRowCount.get(checkpointId);
                     if (committedRows != null && generation == attemptGeneration) {

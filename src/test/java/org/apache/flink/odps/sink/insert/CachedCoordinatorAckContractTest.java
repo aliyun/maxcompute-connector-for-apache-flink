@@ -224,7 +224,69 @@ public class CachedCoordinatorAckContractTest {
         }
     }
 
+    @Test(timeout = 15000)
+    public void staleRetryCannotSuppressCommitAfterResetToTheSameCheckpoint() throws Exception {
+        long checkpoint = 7L;
+        AsyncExecuteThread worker = new AsyncExecuteThread();
+        try (StubCoordinator coordinator = startCommitCoordinator(checkpoint)) {
+            coordinator.invalidateFirstCommit = true;
+            worker.start();
+            IOException stale =
+                    submitCommit(worker, coordinator.nextCommit()).get(5, TimeUnit.SECONDS);
+
+            worker.reset(checkpoint).get(5, TimeUnit.SECONDS);
+            coordinator.reportWrite(0, "replacement", checkpoint);
+            coordinator.reportWrite(1, "replacement", checkpoint);
+            assertNull(submitCommit(worker, coordinator.nextCommit()).get(5, TimeUnit.SECONDS));
+
+            assertEquals(Arrays.asList("original", "replacement"), coordinator.commitAttempts);
+            assertTrue("The stale request should complete as cancelled",
+                    stale instanceof AsyncExecuteThread.RequestCancelledException);
+        } finally {
+            worker.shutdown();
+            worker.join(5000);
+            assertFalse(worker.isAlive());
+        }
+    }
+
+    private static CompletableFuture<IOException> submitCommit(
+            AsyncExecuteThread worker, AsyncExecuteThread.CommitRequest request) {
+        CompletableFuture<IOException> completion = new CompletableFuture<>();
+        worker.addRequest(new AsyncExecuteThread.CommitRequest() {
+            @Override
+            public void execute() throws IOException {
+                request.execute();
+            }
+
+            @Override
+            public void requestDone(IOException error) {
+                request.requestDone(error);
+                completion.complete(error);
+            }
+
+            @Override
+            public long getCheckpointId() {
+                return request.getCheckpointId();
+            }
+
+            @Override
+            public String getPartition() {
+                return request.getPartition();
+            }
+
+            @Override
+            public String getSessionId() {
+                return request.getSessionId();
+            }
+        });
+        return completion;
+    }
+
     private StubCoordinator startCommitCoordinator() throws Exception {
+        return startCommitCoordinator(Long.MAX_VALUE);
+    }
+
+    private StubCoordinator startCommitCoordinator(long checkpoint) throws Exception {
         OperatorCoordinator.Context context =
                 (OperatorCoordinator.Context)
                         Proxy.newProxyInstance(
@@ -243,9 +305,9 @@ public class CachedCoordinatorAckContractTest {
         try {
             coordinator.configure(new int[3]);
             coordinator.clearCompletionMarkers();
-            coordinator.inputCommitted(2, Long.MAX_VALUE);
-            coordinator.reportWrite(0, "original");
-            coordinator.reportWrite(1, "original");
+            coordinator.inputCommitted(2, checkpoint);
+            coordinator.reportWrite(0, "original", checkpoint);
+            coordinator.reportWrite(1, "original", checkpoint);
             return coordinator;
         } catch (Exception | AssertionError failure) {
             coordinator.close();
@@ -296,6 +358,7 @@ public class CachedCoordinatorAckContractTest {
         private final List<String> commitAttempts = new ArrayList<>();
         private final Map<Integer, List<TaskAckEvent>> acknowledgedEvents = new HashMap<>();
         private boolean failFirstCommit;
+        private boolean invalidateFirstCommit;
 
         StubCoordinator(OperatorCoordinator.Context context) {
             super(
@@ -340,6 +403,11 @@ public class CachedCoordinatorAckContractTest {
                 List<WriterCommitMessage> messages, String partition, String session, long rows)
                 throws IOException {
             commitAttempts.add(session);
+            if (invalidateFirstCommit && commitAttempts.size() == 1) {
+                // The coordinator invalidates the generation before queuing the worker reset.
+                attemptGeneration++;
+                throw new IOException("Transient failure during reset");
+            }
             if (failFirstCommit && commitAttempts.size() == 1) {
                 throw new IOException("Transient capacity rejection");
             }
@@ -351,6 +419,10 @@ public class CachedCoordinatorAckContractTest {
         }
 
         void reportWrite(int task, String session) throws Exception {
+            reportWrite(task, session, Long.MAX_VALUE);
+        }
+
+        void reportWrite(int task, String session, long checkpoint) throws Exception {
             org.apache.flink.odps.sink.utils.WriterStatus status =
                     new org.apache.flink.odps.sink.utils.WriterStatus();
             status.setPartitionSpec("ds='current'");
@@ -358,7 +430,7 @@ public class CachedCoordinatorAckContractTest {
             status.setTotalRecords(1);
             executor.submit(
                             () -> handleCommitEvent(SinkTaskEvent.builder().taskID(task)
-                                    .checkpointID(Long.MAX_VALUE).writeSuccess(true)
+                                    .checkpointID(checkpoint).writeSuccess(true)
                                     .writeStatus(Collections.singletonList(status)).build()),
                             "bounded write")
                     .get();

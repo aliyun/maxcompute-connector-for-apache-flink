@@ -103,7 +103,7 @@ public class AsyncExecuteThread extends Thread {
 
     public void addRequest(ExecuteRequest request) {
         if (request.getExecuteType().equals(ExecuteRequest.ExecuteType.RESET)) {
-            IOException ioex = new IOException("Request has been cancelled.");
+            IOException ioex = new RequestCancelledException();
 
             LOG.info("Clear execute queue for reset");
             clearQueue(executeQueue, ioex);
@@ -415,7 +415,7 @@ public class AsyncExecuteThread extends Thread {
                             if (ExceptionUtils.findThrowable(e, InterruptedException.class).isPresent()) {
                                 // Means request has been cancelled.
                                 LOG.error("Commit request has been interrupted");
-                                ioex = new IOException("Request has been cancelled.");
+                                ioex = new RequestCancelledException();
                             } else {
                                 ioex = e;
                             }
@@ -449,7 +449,8 @@ public class AsyncExecuteThread extends Thread {
                     }
 
                     if (ioex != null) {
-                        if (!ioex.getMessage().contains("Request has been cancelled")) {
+                        if (!(ioex instanceof RequestCancelledException)
+                                && !String.valueOf(ioex.getMessage()).contains("Request has been cancelled")) {
                             Map<String, String> failedPartitionRequest =
                                     failedCommitRequest.computeIfAbsent(checkpoint, key -> new HashMap<>());
                             failedPartitionRequest.put(partition, sessionId);
@@ -508,6 +509,14 @@ public class AsyncExecuteThread extends Thread {
                     }
                 }
             }
+        }
+    }
+
+    public static final class RequestCancelledException extends IOException {
+        private static final long serialVersionUID = 1L;
+
+        public RequestCancelledException() {
+            super("Request has been cancelled.");
         }
     }
 
