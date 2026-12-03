@@ -14,6 +14,9 @@ Reports below are relative to the selected module's `flink/<line>/` directory.
 | Dynamic shuffle E2E | `mvn -Pmaxcompute-integration -Dit.test=DynamicShuffleSinkRecoverySystemTest -Dmaxcompute.e2e.allow-write=true verify` | 20,000 PK rows over four partitions, injected restart, SQL no-loss/idempotency readback, 5,000 latest-value rewrites and resource cleanup. |
 | Storage V2 PK changelog E2E | `mvn -pl flink/1.20 -am -Pmaxcompute-integration -Dit.test=StorageV2PkChangelogITCase -Dmaxcompute.e2e.allow-write=true verify` | Real Flink SQL to Storage V2 (`sink.coordinator.enable=false`): unpartitioned/static/dynamic PK Delta tables, update-before/after pairs, key-only deletes, absent/repeated deletes, null overwrites, replay, delete/reinsert, ordered updates across Arrow batches and partition isolation. Four checkpointed phases each use independent MaxCompute SQL exact-row assertions. No injected failure or exactly-once/recovery claim. |
 
+The hosted build and Emulator jobs can resolve dependencies and plugins through
+Maven Central's alternate HTTPS endpoint if the primary endpoint cannot serve them.
+
 The PK changelog fixture explicitly creates its partitions before streaming writes.
 Automatic creation/publication of new partitions is a separate service acceptance case.
 Use `-Dmaxcompute.e2e.pk-mode=unpartitioned`, `static`, or `dynamic` to select one

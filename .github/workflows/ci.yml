@@ -45,6 +45,8 @@ jobs:
 
   public-candidate:
     needs: source-checks
+    env: &central-resolution
+      MAVEN_ARGS: -ntp -Pcentral-ci-fallback
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -98,6 +100,7 @@ jobs:
 
   emulator:
     needs: source-checks
+    env: *central-resolution
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false

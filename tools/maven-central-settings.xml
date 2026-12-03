@@ -2,9 +2,39 @@
 <settings xmlns="http://maven.apache.org/SETTINGS/1.2.0">
     <mirrors>
         <mirror>
+            <id>central-alternate</id>
+            <mirrorOf>central-fallback</mirrorOf>
+            <url>https://repo1.maven.org/maven2</url>
+        </mirror>
+        <mirror>
             <id>central-only</id>
             <mirrorOf>*</mirrorOf>
             <url>https://repo.maven.apache.org/maven2</url>
         </mirror>
     </mirrors>
+    <profiles>
+        <profile>
+            <id>central-ci-fallback</id>
+            <repositories>
+                <repository>
+                    <id>central</id>
+                    <url>https://repo.maven.apache.org/maven2</url>
+                </repository>
+                <repository>
+                    <id>central-fallback</id>
+                    <url>https://repo1.maven.org/maven2</url>
+                </repository>
+            </repositories>
+            <pluginRepositories>
+                <pluginRepository>
+                    <id>central</id>
+                    <url>https://repo.maven.apache.org/maven2</url>
+                </pluginRepository>
+                <pluginRepository>
+                    <id>central-fallback</id>
+                    <url>https://repo1.maven.org/maven2</url>
+                </pluginRepository>
+            </pluginRepositories>
+        </profile>
+    </profiles>
 </settings>
