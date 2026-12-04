@@ -12,17 +12,17 @@ receipts, private CI configuration and binary build outputs outside the source t
 
 ## Bundled binary and Maven publication
 
-Each Maven release uses one source tag, currently `v1.0.2`, for the parent POM and the
+Each Maven release uses one source tag, currently `v1.0.3`, for the parent POM and the
 four connector modules. Submit all five coordinates in the same Central deployment.
 The shaded classifier is the deployable Flink connector for each runtime.
 
 | Artifact in `com.aliyun.odps` | Version |
 | --- | --- |
-| `flink-connector-maxcompute-parent` | `1.0.2` |
-| `flink-connector-maxcompute` | `1.0.2-1.16` |
-| `flink-connector-maxcompute` | `1.0.2-1.17` |
-| `flink-connector-maxcompute` | `1.0.2-1.18` |
-| `flink-connector-maxcompute` | `1.0.2-1.20` |
+| `flink-connector-maxcompute-parent` | `1.0.3` |
+| `flink-connector-maxcompute` | `1.0.3-1.16` |
+| `flink-connector-maxcompute` | `1.0.3-1.17` |
+| `flink-connector-maxcompute` | `1.0.3-1.18` |
+| `flink-connector-maxcompute` | `1.0.3-1.20` |
 
 1. Review copyright, source provenance, the source whitelist and third-party
    redistribution obligations. Resolve every `review-required` entry in
@@ -85,6 +85,16 @@ ServiceLoader provider names even after descriptors were merged. Applications
 using old shaded class names or serialized dependency classes need compatibility
 review before replacing an existing internal deployment; no old-state migration
 acceptance is claimed by the candidate tests. Connector-facing package names are unchanged.
+
+## Version 1.0.3
+
+- Acknowledge bounded file-cache commits only to writers that contributed to the session.
+- Retry the original Tunnel session before replacing it. A replacement session waits
+  for all original writers to replay, even if they have already ended input.
+- Treat stale commit retries during checkpoint reset as cancelled, not successful.
+
+The Java SDK stays at `0.62.0-public`. Append delivery remains at least once.
+This release does not change the Tunnel adapter's `CLOSED` status mapping.
 
 ## Version 1.0.2
 
