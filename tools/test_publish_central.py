@@ -1,8 +1,13 @@
 #!/usr/bin/env python3
 """Exercise release identity checks without network access or credentials."""
 import importlib.util
+from io import BytesIO
 from pathlib import Path
+import tempfile
 import unittest
+import urllib.error
+from unittest.mock import patch
+from zipfile import ZipFile
 
 spec = importlib.util.spec_from_file_location('publish_central', Path(__file__).with_name('publish-central.py'))
 publish = importlib.util.module_from_spec(spec)
@@ -31,14 +36,60 @@ class PublicationIdentityTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             publish.validate_status(status, 'another-deployment', expected)
 
-    def test_rejects_unverified_or_different_source_runs(self):
-        run = {'head_sha': 'commit', 'conclusion': 'success', 'event': 'workflow_dispatch',
-               'path': '.github/workflows/release.yml'}
-        publish.validate_run(run, 'commit')
-        for change in ({'head_sha': 'other'}, {'conclusion': 'failure'},
-                       {'event': 'pull_request'}, {'path': '.github/workflows/ci.yml'}):
+    def test_requires_one_validated_deployment(self):
+        deployment = 'dd36e49c-7d6f-4fa7-9763-53a7303f596b'
+        log = f'Deployment {deployment} has been validated'
+        self.assertEqual(deployment, publish.validated_deployment(log))
+        for invalid in ('', log + '\n' + log.replace('dd36e49c', 'aa36e49c')):
             with self.assertRaises(ValueError):
-                publish.validate_run(dict(run, **change), 'commit')
+                publish.validated_deployment(invalid)
+
+    def test_requires_and_verifies_every_exact_bundle_file(self):
+        files = publish.expected_files('v1.0.3')
+        self.assertEqual(25, len(files))
+        valid = files | {name + '.asc' for name in files}
+        with tempfile.TemporaryDirectory() as directory:
+            bundle = Path(directory) / 'central-bundle.zip'
+            for names in (valid, files, valid | {'../unexpected'}):
+                with ZipFile(bundle, 'w') as archive:
+                    for name in names:
+                        archive.writestr(name, name)
+                if names != valid:
+                    with self.assertRaises(ValueError):
+                        publish.verify_bundle(bundle, files, lambda *_: self.fail('Unexpected signature check'))
+                else:
+                    with patch.object(publish, 'verify_signature') as verify:
+                        manifest = publish.verify_bundle(bundle, files, verify)
+                    self.assertEqual(25, verify.call_count)
+                    self.assertEqual(valid, manifest.keys())
+                    with self.assertRaisesRegex(ValueError, 'Bad signature'):
+                        with patch.object(publish, 'verify_signature', side_effect=ValueError('Bad signature')):
+                            publish.verify_bundle(bundle, files, publish.verify_signature)
+
+    def test_rejects_already_public_coordinates_before_upload(self):
+        files = publish.expected_files('v1.0.3')
+        with patch.object(publish.urllib.request, 'urlopen'):
+            with self.assertRaisesRegex(ValueError, 'already public'):
+                publish.check_unpublished(files)
+        missing = urllib.error.HTTPError('', 404, 'Not found', {}, None)
+        with patch.object(publish.urllib.request, 'urlopen', side_effect=missing) as request:
+            publish.check_unpublished(files)
+            self.assertEqual(5, request.call_count)
+
+    def test_fails_if_published_bytes_differ(self):
+        with patch.object(publish.urllib.request, 'urlopen', return_value=BytesIO(b'changed')):
+            with self.assertRaisesRegex(ValueError, 'do not match'):
+                publish.verify_public_file('artifact.jar', '0' * 64, 0)
+
+    def test_pins_primary_signing_fingerprint(self):
+        for fingerprint in (publish.FINGERPRINT, '0' * 40):
+            with patch.object(publish.subprocess, 'check_output',
+                              return_value=f'[GNUPG:] VALIDSIG subkey other-fields {fingerprint}'):
+                if fingerprint == publish.FINGERPRINT:
+                    publish.verify_signature(Path('artifact.jar'), Path('artifact.jar.asc'))
+                else:
+                    with self.assertRaisesRegex(ValueError, 'Unexpected release signer'):
+                        publish.verify_signature(Path('artifact.jar'), Path('artifact.jar.asc'))
 
     def test_progress_tolerates_rewritten_purls_but_pins_deployment(self):
         for state in ('PUBLISHING', 'PUBLISHED'):

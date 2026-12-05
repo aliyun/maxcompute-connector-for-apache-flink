@@ -1,18 +1,26 @@
 #!/usr/bin/env python3
 """Publish a staged deployment only after checking its tag, CI identity and coordinates."""
 import base64
+from concurrent.futures import ThreadPoolExecutor
+import hashlib
 import json
 import os
 import re
 import subprocess
+import sys
+import tempfile
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
+from zipfile import ZipFile
 
 REPOSITORY = 'aliyun/maxcompute-connector-for-apache-flink'
 LINES = ('1.16', '1.17', '1.18', '1.20')
+CENTRAL = 'https://repo.maven.apache.org/maven2/'
+FINGERPRINT = 'ED90EBD8DF6C57084271C1250A1D7EE6B719FD89'
+DEPLOYMENT_PATTERN = r'[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}'
 
 
 def expected_coordinates(tag):
@@ -23,11 +31,95 @@ def expected_coordinates(tag):
         'pkg:maven/com.aliyun.odps/flink-connector-maxcompute@' + version + '-' + line for line in LINES}
 
 
-def validate_run(run, commit):
-    if (run.get('head_sha') != commit or run.get('conclusion') != 'success'
-            or run.get('event') != 'workflow_dispatch'
-            or run.get('path', '').split('@', 1)[0] != '.github/workflows/release.yml'):
-        raise ValueError('Staging must succeed on the exact release tag commit')
+def expected_files(tag):
+    files = set()
+    for coordinate in expected_coordinates(tag):
+        artifact, version = coordinate.rsplit('/', 1)[1].split('@')
+        base = f'com/aliyun/odps/{artifact}/{version}/{artifact}-{version}'
+        files.add(base + '.pom')
+        if artifact == 'flink-connector-maxcompute':
+            files.update(base + suffix for suffix in (
+                '.jar', '-shaded.jar', '-sources.jar', '-javadoc.jar', '-tests.jar'))
+    return files
+
+
+def validated_deployment(log):
+    ids = set(re.findall(r'Deployment (' + DEPLOYMENT_PATTERN + r') has been validated\b', log))
+    if len(ids) != 1:
+        raise ValueError('Expected exactly one validated Central deployment in the staging log')
+    return ids.pop()
+
+
+def sha256(stream):
+    return hashlib.file_digest(stream, 'sha256').hexdigest()
+
+
+def verify_bundle(bundle, files, verify_signature):
+    signatures = {name + '.asc' for name in files}
+    checksums = {name + suffix for name in files for suffix in ('.md5', '.sha1', '.sha256', '.sha512')}
+    required = files | signatures
+    allowed = required | checksums
+    manifest = {}
+    with ZipFile(bundle) as archive, tempfile.TemporaryDirectory() as directory:
+        entries = archive.namelist()
+        if len(entries) != len(set(entries)) or not required <= set(entries) <= allowed:
+            raise ValueError('Staged bundle does not contain exactly the expected release and signatures')
+        for name in sorted(files):
+            artifact = Path(archive.extract(name, directory))
+            signature = Path(archive.extract(name + '.asc', directory))
+            verify_signature(artifact, signature)
+            for path in (artifact, signature):
+                with path.open('rb') as stream:
+                    manifest[path.relative_to(directory).as_posix()] = sha256(stream)
+    return manifest
+
+
+def verify_signature(artifact, signature):
+    result = subprocess.check_output(
+        ['gpg', '--batch', '--status-fd=1', '--verify', str(signature), str(artifact)], text=True)
+    signers = [line.split() for line in result.splitlines() if line.startswith('[GNUPG:] VALIDSIG ')]
+    if len(signers) != 1 or signers[0][-1] != FINGERPRINT:
+        raise ValueError('Unexpected release signer: ' + artifact.name)
+
+
+def check_unpublished(files):
+    for name in sorted(name for name in files if name.endswith('.pom')):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(CENTRAL + name, method='HEAD'), timeout=30):
+                raise ValueError('Coordinate already public; rerun only the failed job: ' + name)
+        except urllib.error.HTTPError as error:
+            if error.code != 404:
+                raise
+
+
+def read_manifest(path, files):
+    lines = path.read_text().splitlines()
+    manifest = {}
+    for line in lines:
+        digest, name = line.split('  ', 1)
+        if not re.fullmatch(r'[0-9a-f]{64}', digest) or name in manifest:
+            raise ValueError('Invalid or duplicate release checksum')
+        manifest[name] = digest
+    if manifest.keys() != files | {name + '.asc' for name in files}:
+        raise ValueError('Incomplete or unexpected release checksum paths')
+    return manifest
+
+
+def verify_public_file(name, expected, deadline):
+    while True:
+        try:
+            with urllib.request.urlopen(CENTRAL + name, timeout=60) as stream:
+                actual = sha256(stream)
+            if actual != expected:
+                raise ValueError('Published bytes do not match staging: ' + name)
+            return
+        except (urllib.error.URLError, TimeoutError) as error:
+            if (isinstance(error, urllib.error.HTTPError)
+                    and error.code not in (404, 429) and error.code < 500):
+                raise
+            if time.monotonic() >= deadline:
+                raise
+            time.sleep(10)
 
 
 def validate_status(status, deployment, expected):
@@ -50,27 +142,14 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def main():
-    if os.environ.get('GITHUB_REPOSITORY') != REPOSITORY:
-        raise ValueError('Publication is restricted to the connector repository')
-    tag = os.environ['RELEASE_TAG']
-    deployment = os.environ['DEPLOYMENT_ID']
-    run_id = os.environ['STAGING_RUN_ID']
-    expected = expected_coordinates(tag)
-    if not re.fullmatch(r'[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}', deployment):
+def publish(tag, deployment):
+    if not re.fullmatch(DEPLOYMENT_PATTERN, deployment):
         raise ValueError('Invalid deployment ID')
-    if not run_id.isdecimal():
-        raise ValueError('Invalid staging run ID')
     commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
     tagged = subprocess.check_output(['git', 'rev-parse', 'refs/tags/' + tag + '^{commit}'], text=True).strip()
-    if commit != tagged:
+    if commit != tagged or commit != os.environ['GITHUB_SHA']:
         raise ValueError('Checkout is not the exact release tag')
-    run = json.loads(subprocess.check_output(
-        ['gh', 'api', 'repos/' + REPOSITORY + '/actions/runs/' + run_id], text=True))
-    validate_run(run, commit)
-    logs = subprocess.check_output(['gh', 'run', 'view', run_id, '--repo', REPOSITORY, '--log'], text=True)
-    if deployment not in logs:
-        raise ValueError('The deployment is absent from the verified staging run')
+    expected = expected_coordinates(tag)
 
     token = base64.b64encode((os.environ['CENTRAL_USERNAME'] + ':'
                              + os.environ['CENTRAL_PASSWORD']).encode()).decode()
@@ -85,7 +164,7 @@ def main():
         except urllib.error.HTTPError as error:
             raise RuntimeError('Central request failed: HTTP ' + str(error.code)) from None
 
-    receipt = {'tag': tag, 'commit': commit, 'staging_run_id': int(run_id),
+    receipt = {'tag': tag, 'commit': commit, 'run_id': int(os.environ['GITHUB_RUN_ID']),
                'deployment_id': deployment, 'coordinates': sorted(expected)}
     path = Path('target/central-publication.json')
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -101,7 +180,7 @@ def main():
     elif state not in ('PUBLISHING', 'PUBLISHED'):
         raise ValueError('Deployment is not validated for publication: ' + state)
 
-    deadline = time.monotonic() + 600
+    deadline = time.monotonic() + 1200
     while True:
         status = json.loads(call('status?id=' + deployment))
         state = validate_progress(status, deployment)
@@ -113,6 +192,35 @@ def main():
         if state not in ('VALIDATED', 'PUBLISHING') or time.monotonic() >= deadline:
             raise RuntimeError('Publication not complete; inspect this deployment before retrying')
         time.sleep(5)
+
+
+def main():
+    tag = os.environ['RELEASE_TAG']
+    files = expected_files(tag)
+    operation = sys.argv[1]
+    if operation == 'check-unpublished':
+        check_unpublished(files)
+    elif operation == 'verify-bundle':
+        deployment = validated_deployment(Path(sys.argv[2]).read_text())
+        manifest = verify_bundle(Path('target/central-publishing/central-bundle.zip'), files, verify_signature)
+        Path('target/SHA256SUMS').write_text(''.join(f'{digest}  {name}\n' for name, digest in sorted(manifest.items())))
+        with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+            print(f'deployment_id={deployment}', file=output)
+        print(f'Verified {len(files)} signatures for deployment {deployment}')
+    elif operation == 'verify-public':
+        manifest = read_manifest(Path('SHA256SUMS'), files)
+        deadline = time.monotonic() + 900
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            tasks = [pool.submit(verify_public_file, name, digest, deadline) for name, digest in manifest.items()]
+            for task in tasks:
+                task.result()
+        print(f'Verified {len(manifest)} public files against the signed staging bundle')
+    elif (operation == 'publish' and os.environ.get('GITHUB_REPOSITORY') == REPOSITORY
+          and os.environ.get('GITHUB_EVENT_NAME') == 'push'
+          and os.environ.get('GITHUB_REF') == 'refs/tags/' + tag):
+        publish(tag, os.environ['DEPLOYMENT_ID'])
+    else:
+        raise ValueError('Unexpected release operation or publication context')
 
 
 if __name__ == '__main__':
