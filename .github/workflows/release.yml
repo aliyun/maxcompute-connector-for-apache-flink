@@ -1,19 +1,19 @@
-name: Stage approved Maven release
+name: Publish connector release
 on:
-  workflow_dispatch:
-    inputs:
-      tag:
-        description: Approved public release tag
-        required: true
+  push:
+    tags: ['v*.*.*']
+concurrency:
+  group: connector-release-${{ github.ref }}
+  cancel-in-progress: false
 permissions:
   contents: read
+env:
+  RELEASE_TAG: ${{ github.ref_name }}
 jobs:
   resolve:
-    if: github.event.repository.private == false
+    if: github.repository == 'aliyun/maxcompute-connector-for-apache-flink' && !github.event.deleted
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    outputs:
-      commit: ${{ steps.commit.outputs.sha }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -21,19 +21,13 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Resolve the release tag to a commit
-        id: commit
-        env:
-          RELEASE_TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
           [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           commit=$(git rev-parse --verify HEAD)
           tagged_commit=$(git rev-parse --verify "refs/tags/$RELEASE_TAG^{commit}")
-          if [[ "$commit" != "$tagged_commit" ]]; then
-            echo "::error::Dispatch this workflow from the exact approved release tag."
-            exit 1
-          fi
-          printf 'sha=%s\n' "$commit" >> "$GITHUB_OUTPUT"
+          test "$commit" = "$tagged_commit"
+          git merge-base --is-ancestor "$commit" origin/main
 
   verify:
     needs: resolve
@@ -44,8 +38,9 @@ jobs:
     environment: maven-central
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    outputs:
+      deployment_id: ${{ steps.bundle.outputs.deployment_id }}
     env:
-      RELEASE_TAG: ${{ inputs.tag }}
       PUBLIC_SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}
       MAVEN_GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
       MAVEN_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
@@ -59,10 +54,12 @@ jobs:
       - name: Verify Central credentials and exact tag
         shell: bash
         run: |
+          set -euo pipefail
           : "${MAVEN_USERNAME:?Configure CENTRAL_USERNAME}" "${MAVEN_PASSWORD:?Configure CENTRAL_PASSWORD}"
           commit=$(git rev-parse --verify HEAD)
           tagged_commit=$(git rev-parse --verify "refs/tags/$RELEASE_TAG^{commit}")
           test "$commit" = "$tagged_commit"
+          python3 tools/publish-central.py check-unpublished
       - name: Create an isolated signing keyring
         shell: bash
         run: |
@@ -94,10 +91,7 @@ jobs:
         run: |
           fingerprint=$(gpg --batch --with-colons --list-secret-keys |
             awk -F: '$1 == "sec" { primary = 1; next } primary && $1 == "fpr" { print $10; primary = 0 }')
-          if [[ ! "$fingerprint" =~ ^[0-9A-Fa-f]{40}$ ]]; then
-            echo "::error::GPG_PRIVATE_KEY must contain exactly one primary secret key with a 40-character hex fingerprint."
-            exit 1
-          fi
+          test "$fingerprint" = ED90EBD8DF6C57084271C1250A1D7EE6B719FD89
           printf 'SIGNING_KEY_FINGERPRINT=%s\n' "$fingerprint" >> "$GITHUB_ENV"
       - name: Check strict source and dependency closure before staging
         shell: bash
@@ -108,7 +102,7 @@ jobs:
           for line in 1.16 1.17 1.18 1.20; do
             python3 tools/check-public.py --release --flink-line "$line"
           done
-      - name: Test, sign and stage for manual Central publication
+      - name: Test, sign and stage for gated Central publication
         shell: bash
         run: |
           set -euo pipefail
@@ -117,24 +111,69 @@ jobs:
             -Dconnector.scm.connection="scm:git:$PUBLIC_SOURCE_URL.git" \
             -Dconnector.scm.tag="$RELEASE_TAG" \
             -Dgpg.keyname="$SIGNING_KEY_FINGERPRINT" clean deploy | tee "$RUNNER_TEMP/release-deploy.log"
-      - name: Verify signatures and record distributed artifact hashes
-        shell: bash
-        run: |
-          shopt -s nullglob
-          signatures=(target/*.asc flink/1.16/target/*.asc flink/1.17/target/*.asc flink/1.18/target/*.asc flink/1.20/target/*.asc)
-          test "${#signatures[@]}" -ge 4
-          for signature in "${signatures[@]}"; do
-            gpg --batch --verify "$signature" "${signature%.asc}"
-          done
-          sha256sum flink/*/target/*.jar "${signatures[@]}" > target/release-sha256.txt
-      - name: Retain signed release artifacts
+      - name: Verify the staged bundle and pin its deployment
+        id: bundle
+        run: python3 tools/publish-central.py verify-bundle "$RUNNER_TEMP/release-deploy.log"
+      - name: Retain verified release checksums
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: release-checksums
+          path: target/SHA256SUMS
+          if-no-files-found: error
+          overwrite: true
+
+  publish:
+    needs: stage
+    environment: maven-central
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Publish the validated Central deployment
+        env:
+          CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
+          CENTRAL_PASSWORD: ${{ secrets.CENTRAL_PASSWORD }}
+          DEPLOYMENT_ID: ${{ needs.stage.outputs.deployment_id }}
+        run: python3 tools/publish-central.py publish
+      - name: Retain the Central receipt
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: release-${{ inputs.tag }}
-          path: |
-            target/release-sha256.txt
-            target/central-publishing/*.zip
-            flink/*/target/*-shaded.jar
-          if-no-files-found: warn
-          retention-days: 14
+          name: central-publication
+          path: target/central-publication.json
+          overwrite: true
+
+  github-release:
+    needs: publish
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: release-checksums
+      - name: Verify the publicly downloadable artifacts
+        run: python3 tools/publish-central.py verify-public
+      - name: Create or complete the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if ! gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft > release-draft; then
+            gh release create "$RELEASE_TAG" --draft --verify-tag --generate-notes --title "${RELEASE_TAG#v}"
+            echo true > release-draft
+          fi
+          if grep -qx true release-draft; then
+            gh release upload "$RELEASE_TAG" SHA256SUMS --clobber
+            gh release edit "$RELEASE_TAG" --draft=false
+          fi
+          gh release download "$RELEASE_TAG" --pattern SHA256SUMS --output "$RUNNER_TEMP/release-SHA256SUMS"
+          cmp SHA256SUMS "$RUNNER_TEMP/release-SHA256SUMS"

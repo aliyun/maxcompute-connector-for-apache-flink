@@ -35,16 +35,17 @@ The shaded classifier is the deployable Flink connector for each runtime.
    hashes, and never pushes. Rebuild this exported tree with a clean Maven repository,
    run `tools/check-public.py --flink-line <line>` for all runtime lines,
    inspect source/javadoc jars and review the final diff.
-3. Verify the exact release tag with the [connector CI workflow](../.github/workflows/ci.yml).
-   The release workflow runs its source, distributed-jar and Docker Emulator checks
-   on the tagged commit before staging.
-   All supported Flink lines must pass. See [testing](testing.md) for the separate
-   real-service suites.
-4. Configure the Central token as `CENTRAL_USERNAME` and `CENTRAL_PASSWORD` repository
+3. Before enabling tag-based releases, configure a tag ruleset restricting creation
+   of release tags (`v*.*.*`) to release maintainers and preventing tag updates and
+   deletions. Restrict the `maven-central` environment to release tags and keep its
+   credentials environment-scoped. Treat pushing a release tag as authorization
+   to publish to both channels.
+4. Configure the Central token as `CENTRAL_USERNAME` and `CENTRAL_PASSWORD` environment
    secrets.
    Store one signing key in `GPG_PRIVATE_KEY` and its passphrase in `GPG_PASSPHRASE`.
-   Verify key validity and public-key distribution. CI reads the primary fingerprint
-   from the imported key. The Maven GPG plugin reads its passphrase from
+   Verify key validity and public-key distribution. CI pins the primary signing
+   fingerprint; update the verification pin together with an authorized key rotation.
+   The Maven GPG plugin reads its passphrase from
    `MAVEN_GPG_PASSPHRASE`.
 5. The signing/publishing profile requires the public SCM URL, exact tag, signing
    fingerprint, JDK 17, release dependencies and all test skip flags
@@ -62,13 +63,20 @@ for line in 1.16 1.17 1.18 1.20; do
 done
 ```
 
-6. Independently run `gpg --verify` on POM, thin/shaded, sources and javadoc signatures
-   with the distributed public key. Record SHA-256 for each artifact. Verify that the
-   attached test jar, if distributed, contains only approved test material.
-7. With explicit publishing authorization, run the manual release workflow for the tag.
-   With `autoPublish=false`, inspect and approve the staged deployment in Central
-   before making it public. Read back deployment/tag state and download artifacts into a clean
-   consumer repository, verify signatures/hashes and rerun consumer acceptance.
+6. After explicit publishing authorization, push the exact `vMAJOR.MINOR.PATCH` tag
+   for the reviewed commit on `main`. The [release workflow](../.github/workflows/release.yml)
+   runs the [connector CI workflow](../.github/workflows/ci.yml), including source,
+   distributed-jar and Docker Emulator checks for all four Flink lines, before staging.
+7. The same run verifies the signatures of every staged POM and JAR and checks all
+   five coordinates before requesting publication (`autoPublish=false`). It waits for
+   Central to report `PUBLISHED` and compares public downloads with the staged bytes.
+   Only then does it publish the GitHub Release with generated notes and `SHA256SUMS`.
+   See [testing](testing.md) for separate real-service suites and consumer checks.
+
+If publication or the GitHub Release job fails, rerun the **failed jobs** on the
+same run, not the whole workflow. This reuses the verified deployment and checksums
+without re-uploading Maven artifacts. A GitHub Release draft left by a failed run is
+completed on retry. Never move a release tag or overwrite a published Maven version.
 
 Prepared configuration, successful local tests and an internal MR are candidate
 milestones. Signing identity, Central rights, public repository/tag, published artifacts
@@ -116,8 +124,3 @@ below ship in 1.0.2 together with the SDK upgrade and the upsert session change.
 - Add opt-in real-service PK changelog scenarios and activate their Maven profile in all
   runtime modules. The release keeps the existing options and checkpoint formats.
 - Build and verify a dedicated connector distribution against Flink 1.18.1.
-
-After staging completes, inspect its exact commit, signatures, bundle hashes and five
-coordinates. The manual **Publish validated Central deployment** workflow accepts the
-release tag, successful staging run ID and deployment ID. It verifies their association
-and only publishes a validated deployment matching that tag's five coordinates.
