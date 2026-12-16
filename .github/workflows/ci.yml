@@ -109,7 +109,9 @@ jobs:
           retention-days: 14
 
   emulator:
-    needs: source-checks
+    # Let the build jobs populate the per-line Maven caches first. Concurrent
+    # cold downloads from the same runners can trigger Central rate limits.
+    needs: public-candidate
     env: *central-resolution
     runs-on: ubuntu-24.04
     strategy:

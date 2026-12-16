@@ -46,6 +46,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Predicate;
 
 /**
  * FM-14: limited-scale fault recovery of the dynamic shuffle sink against a real MaxCompute
@@ -124,6 +125,12 @@ public class DynamicShuffleSinkRecoverySystemTest {
                 + ") partitioned by (ds string)\n"
                 + "tblproperties('transactional'='true','write.bucket.num'='" + buckets + "') lifecycle 1;");
 
+        // Exercise the same dynamic routing independently of automatic partition visibility.
+        if (Boolean.getBoolean("maxcompute.e2e.shuffle.existing-partitions")) {
+            for (int part = 0; part < PARTITIONS; part++) {
+                execSql("alter table " + table + " add partition (ds='2024010" + part + "');");
+            }
+        }
         System.out.printf("[fm14] table=%s project=%s threadsBefore=%d tmpFilesBefore=%d%n",
                 table, odpsConf.getProject(), threadsBefore, tmpFilesBefore.size());
     }
@@ -191,9 +198,9 @@ public class DynamicShuffleSinkRecoverySystemTest {
 
         List<String> phase1 = awaitRow(
                 "select count(*) c, count(distinct id) d, min(id) mn, max(id) mx,\n"
-                        + "  sum(case when score <> id then 1 else 0 end) bad,\n"
+                        + "  sum(case when score is null or score <> id then 1 else 0 end) bad,\n"
                         + "  sum(case when ds is null then 1 else 0 end) nods\n"
-                        + "from " + table + ";", 6);
+                        + "from " + table + ";", 6, cells -> String.valueOf(NUM_ROWS).equals(cells.get(0)));
         long count = Long.parseLong(phase1.get(0).trim());
         Assert.assertEquals(
                 "at-least-once + PK upsert must converge to exactly one row per id "
@@ -209,17 +216,24 @@ public class DynamicShuffleSinkRecoverySystemTest {
                 Long.parseLong(phase1.get(5).trim()));
 
         List<String> perPartition = awaitRow(
-                "select ds, count(*) c from " + table + " group by ds order by ds;", PARTITIONS * 2);
+                "select cast(ds as bigint), count(*) c from " + table + " group by ds order by ds;", PARTITIONS * 2, cells -> true);
         System.out.println("[fm14] per-partition: " + perPartition);
         Assert.assertEquals("all " + PARTITIONS + " dynamic partitions must be present",
                 PARTITIONS, perPartition.size() / 2);
 
-        // ---- Phase 2: rewrite a subset; latest value must win on the real service ----
-        // phase 2 rewrites the first keys with a distinguishable score: latest must win.
+        for (int part = 0; part < PARTITIONS; part++) {
+            Assert.assertEquals("2024010" + part, perPartition.get(part * 2));
+            Assert.assertEquals(NUM_ROWS / PARTITIONS, Long.parseLong(perPartition.get(part * 2 + 1)));
+        }
+
+        // Phase 2 rewrites the first keys with a distinguishable score. The latest value must win.
         runJob("phase2", new ReplayingIdSource(REWRITE_KEYS, PARTITIONS, -1, REWRITE_SCORE_BASE));
         List<String> phase2 = awaitRow(
-                "select sum(case when score <> " + REWRITE_SCORE_BASE + " + id then 1 else 0 end) stale,"
-                        + " max(score) mx from " + table + " where id <= " + REWRITE_KEYS + ";", 2);
+                "select sum(case when score is null or score <> " + REWRITE_SCORE_BASE + " + id then 1 else 0 end) stale,"
+                        + " max(score) mx, count(*) c from " + table + " where id <= " + REWRITE_KEYS + ";", 3,
+                cells -> "0".equals(cells.get(0)) && String.valueOf(REWRITE_KEYS).equals(cells.get(2)));
+        Assert.assertEquals("every rewritten key must be visible", REWRITE_KEYS,
+                Long.parseLong(phase2.get(2)));
         Assert.assertEquals(
                 "latest-wins must hold for the rewritten keys (stale rows readback " + phase2 + ")",
                 0L, Long.parseLong(phase2.get(0).trim()));
@@ -389,13 +403,15 @@ public class DynamicShuffleSinkRecoverySystemTest {
     // SQL helpers
     // ==========================================================================
 
-    private static List<String> awaitRow(String sql, int minTokens) throws Exception {
+    // An aggregate returns a row even before the new data is visible to SQL.
+    private static List<String> awaitRow(String sql, int minTokens, Predicate<List<String>> ready)
+            throws Exception {
         long deadline = System.currentTimeMillis() + SQL_DEADLINE_MS;
         List<String> tokens = new ArrayList<>();
         while (System.currentTimeMillis() < deadline) {
             String raw = execSql(sql);
             tokens = parseResult(raw);
-            if (tokens.size() >= minTokens) {
+            if (tokens.size() >= minTokens && ready.test(tokens)) {
                 return tokens;
             }
             System.out.printf("[fm14] readback not settled yet (%s) -> %s, retrying%n", sql, tokens);
