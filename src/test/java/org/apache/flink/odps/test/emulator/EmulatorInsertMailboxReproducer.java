@@ -183,12 +183,6 @@ public class EmulatorInsertMailboxReproducer extends EmulatorWriteHarness {
                 env.getCheckpointConfig().setTolerableCheckpointFailureNumber(9999);
                 input =
                         env.fromSequence(0, 499L * parallelism())
-                                .map(
-                                        value -> {
-                                            Thread.sleep(10);
-                                            return value;
-                                        })
-                                .returns(org.apache.flink.api.common.typeinfo.Types.LONG)
                                 .transform(
                                         "burst after first complete checkpoint",
                                         InternalTypeInfo.of(type),
@@ -384,6 +378,8 @@ public class EmulatorInsertMailboxReproducer extends EmulatorWriteHarness {
         private boolean seeded;
         private boolean ready;
         private boolean restored;
+        private Long firstBurstSnapshot;
+        private boolean burstCheckpointComplete;
         private final boolean dynamic;
         private final long firstRolloverDelayMillis;
         private transient ListState<Integer> progress;
@@ -416,10 +412,19 @@ public class EmulatorInsertMailboxReproducer extends EmulatorWriteHarness {
         public void snapshotState(StateSnapshotContext context) throws Exception {
             super.snapshotState(context);
             progress.update(Collections.singletonList((seeded ? 1 : 0) | (emitted ? 2 : 0)));
+            if (emitted && firstBurstSnapshot == null) {
+                firstBurstSnapshot = context.getCheckpointId();
+            }
         }
 
         @Override
         public void processElement(StreamRecord<Long> record) throws Exception {
+            // Keep normal input active across the seed and rollover barriers. Once a
+            // snapshot containing this burst completes, remaining inputs emit no data.
+            // Sleeping on them would spend the mailbox deadline on synthetic idle time.
+            if (!burstCheckpointComplete) {
+                Thread.sleep(10);
+            }
             long offset = FlinkRuntime.subtask(getRuntimeContext()) * (ROWS + 1L);
             if (!seeded) {
                 seeded = true;
@@ -445,6 +450,9 @@ public class EmulatorInsertMailboxReproducer extends EmulatorWriteHarness {
             super.notifyCheckpointComplete(checkpointId);
             getRuntimeContext().getIntCounter("observed-complete-checkpoints").add(1);
             ready = true;
+            if (firstBurstSnapshot != null && checkpointId >= firstBurstSnapshot) {
+                burstCheckpointComplete = true;
+            }
         }
     }
 }
