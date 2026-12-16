@@ -39,7 +39,9 @@ import org.apache.flink.odps.util.OdpsConf;
 import org.apache.flink.odps.util.OdpsPipeline;
 import org.apache.flink.streaming.api.environment.StreamExecutionEnvironment;
 import org.apache.flink.streaming.api.operators.AbstractStreamOperator;
+import org.apache.flink.streaming.api.operators.ChainingStrategy;
 import org.apache.flink.streaming.api.operators.OneInputStreamOperator;
+import org.apache.flink.streaming.api.transformations.OneInputTransformation;
 import org.apache.flink.streaming.runtime.streamrecord.StreamRecord;
 import org.apache.flink.table.data.GenericRowData;
 import org.apache.flink.table.data.RowData;
@@ -194,6 +196,10 @@ public class EmulatorInsertMailboxReproducer extends EmulatorWriteHarness {
                                                         ? checkpointIntervalMillis()
                                                                 + CHECKPOINT_TIMEOUT_MILLIS + 150
                                                         : 0));
+                // Older runtimes start custom operators in a new chain by default. Keep
+                // pacing in the source task so it cannot finish before the first barrier.
+                ((OneInputTransformation<?, ?>) input.getTransformation())
+                        .setChainingStrategy(ChainingStrategy.ALWAYS);
             } else {
                 input =
                         env.fromSequence(0, parallelism() - 1L)
