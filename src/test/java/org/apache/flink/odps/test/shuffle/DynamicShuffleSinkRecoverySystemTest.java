@@ -38,11 +38,11 @@ import org.junit.Test;
 import java.io.File;
 import java.nio.file.Files;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -146,6 +146,12 @@ public class DynamicShuffleSinkRecoverySystemTest {
             Set<String> leaked;
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
             do {
+                // Flink 2 leaves the shared REST upload parent after removing the job directory.
+                // Only remove an empty directory inside this fixture's private temporary root.
+                File uploads = new File(runTmpDir, "flink-web-upload");
+                if (uploads.isDirectory() && listingOf(uploads.getAbsolutePath()).isEmpty()) {
+                    Files.deleteIfExists(uploads.toPath());
+                }
                 leaked = listingOf(runTmpDir.getAbsolutePath());
                 leaked.removeAll(tmpFilesBefore);
                 if (leaked.isEmpty()) {
@@ -303,21 +309,18 @@ public class DynamicShuffleSinkRecoverySystemTest {
                 tEnv.executeSql("insert into odps_sink select id, score, ds from src");
         JobClient job = result.getJobClient().orElseThrow(
                 () -> new IllegalStateException("INSERT must return a job client"));
+        // A local MiniCluster can close its REST endpoint as soon as the job terminates.
+        // Keep the original result future so a later status query cannot mask that outcome.
+        CompletableFuture<?> completion = job.getJobExecutionResult();
         try {
-            result.await(180, TimeUnit.SECONDS);
+            completion.get(180, TimeUnit.SECONDS);
         } finally {
             try {
-                // Service throttling must not leave a live writer after a timeout/test failure.
-                if (!job.getJobStatus().get(30, TimeUnit.SECONDS).isTerminalState()) {
+                if (!completion.isDone()) {
                     job.cancel().get(60, TimeUnit.SECONDS);
                     System.out.println("[fm14] cancelled unfinished " + phase + " job=" + job.getJobID());
-                    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
-                    while (!job.getJobStatus().get(10, TimeUnit.SECONDS).isTerminalState()) {
-                        if (System.nanoTime() >= deadline) {
-                            throw new IllegalStateException("Cancelled job did not terminate: " + job.getJobID());
-                        }
-                        Thread.sleep(200L);
-                    }
+                    // Cancellation completes the job result exceptionally. Still require termination.
+                    completion.handle((value, failure) -> null).get(60, TimeUnit.SECONDS);
                 }
             } finally {
                 env.close();
