@@ -21,6 +21,7 @@ package org.apache.flink.odps.test.shuffle;
 import org.apache.flink.api.common.RuntimeExecutionMode;
 import org.apache.flink.configuration.Configuration;
 import org.apache.flink.core.execution.JobClient;
+import org.apache.flink.odps.shim.FlinkRuntime;
 import org.apache.flink.odps.test.util.OdpsTestUtils;
 import org.apache.flink.odps.util.OdpsConf;
 import org.apache.flink.odps.util.OdpsUtils;
@@ -37,14 +38,15 @@ import org.junit.Test;
 import java.io.File;
 import java.nio.file.Files;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Predicate;
 
 /**
  * FM-14: limited-scale fault recovery of the dynamic shuffle sink against a real MaxCompute
@@ -98,7 +100,7 @@ public class DynamicShuffleSinkRecoverySystemTest {
     public static void setUp() throws Exception {
         Assert.assertEquals("Explicit isolated-table write authorization required", "true",
                 System.getProperty("maxcompute.e2e.allow-write"));
-        Assert.assertEquals("Run this E2E with JDK 17 (Flink 1.17 + Arrow need it)", "17",
+        Assert.assertEquals("Run this E2E with JDK 17", "17",
                 System.getProperty("java.specification.version"));
 
         odpsConf = OdpsTestUtils.getOdpsConf();
@@ -114,13 +116,21 @@ public class DynamicShuffleSinkRecoverySystemTest {
         System.setProperty("java.io.tmpdir", runTmpDir.getAbsolutePath());
         threadsBefore = Thread.getAllStackTraces().size();
         tmpFilesBefore = listingOf(runTmpDir.getAbsolutePath());
+        int buckets = Integer.getInteger("maxcompute.e2e.shuffle.buckets", 16);
+        Assert.assertTrue("Expected a positive bucket count", buckets > 0);
         execSql("create table " + table + "(\n"
                 + "  id bigint not null,\n"
                 + "  score bigint,\n"
                 + "  primary key(id)\n"
                 + ") partitioned by (ds string)\n"
-                + "tblproperties('transactional'='true','write.bucket.num'='16') lifecycle 1;");
+                + "tblproperties('transactional'='true','write.bucket.num'='" + buckets + "') lifecycle 1;");
 
+        // Exercise the same dynamic routing independently of automatic partition visibility.
+        if (Boolean.getBoolean("maxcompute.e2e.shuffle.existing-partitions")) {
+            for (int part = 0; part < PARTITIONS; part++) {
+                execSql("alter table " + table + " add partition (ds='2024010" + part + "');");
+            }
+        }
         System.out.printf("[fm14] table=%s project=%s threadsBefore=%d tmpFilesBefore=%d%n",
                 table, odpsConf.getProject(), threadsBefore, tmpFilesBefore.size());
     }
@@ -143,6 +153,12 @@ public class DynamicShuffleSinkRecoverySystemTest {
             Set<String> leaked;
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
             do {
+                // Flink 2 leaves the shared REST upload parent after removing the job directory.
+                // Only remove an empty directory inside this fixture's private temporary root.
+                File uploads = new File(runTmpDir, "flink-web-upload");
+                if (uploads.isDirectory() && listingOf(uploads.getAbsolutePath()).isEmpty()) {
+                    Files.deleteIfExists(uploads.toPath());
+                }
                 leaked = listingOf(runTmpDir.getAbsolutePath());
                 leaked.removeAll(tmpFilesBefore);
                 if (leaked.isEmpty()) {
@@ -182,9 +198,9 @@ public class DynamicShuffleSinkRecoverySystemTest {
 
         List<String> phase1 = awaitRow(
                 "select count(*) c, count(distinct id) d, min(id) mn, max(id) mx,\n"
-                        + "  sum(case when score <> id then 1 else 0 end) bad,\n"
+                        + "  sum(case when score is null or score <> id then 1 else 0 end) bad,\n"
                         + "  sum(case when ds is null then 1 else 0 end) nods\n"
-                        + "from " + table + ";", 6);
+                        + "from " + table + ";", 6, cells -> String.valueOf(NUM_ROWS).equals(cells.get(0)));
         long count = Long.parseLong(phase1.get(0).trim());
         Assert.assertEquals(
                 "at-least-once + PK upsert must converge to exactly one row per id "
@@ -200,17 +216,24 @@ public class DynamicShuffleSinkRecoverySystemTest {
                 Long.parseLong(phase1.get(5).trim()));
 
         List<String> perPartition = awaitRow(
-                "select ds, count(*) c from " + table + " group by ds order by ds;", PARTITIONS * 2);
+                "select cast(ds as bigint), count(*) c from " + table + " group by ds order by ds;", PARTITIONS * 2, cells -> true);
         System.out.println("[fm14] per-partition: " + perPartition);
         Assert.assertEquals("all " + PARTITIONS + " dynamic partitions must be present",
                 PARTITIONS, perPartition.size() / 2);
 
-        // ---- Phase 2: rewrite a subset; latest value must win on the real service ----
-        // phase 2 rewrites the first keys with a distinguishable score: latest must win.
+        for (int part = 0; part < PARTITIONS; part++) {
+            Assert.assertEquals("2024010" + part, perPartition.get(part * 2));
+            Assert.assertEquals(NUM_ROWS / PARTITIONS, Long.parseLong(perPartition.get(part * 2 + 1)));
+        }
+
+        // Phase 2 rewrites the first keys with a distinguishable score. The latest value must win.
         runJob("phase2", new ReplayingIdSource(REWRITE_KEYS, PARTITIONS, -1, REWRITE_SCORE_BASE));
         List<String> phase2 = awaitRow(
-                "select sum(case when score <> " + REWRITE_SCORE_BASE + " + id then 1 else 0 end) stale,"
-                        + " max(score) mx from " + table + " where id <= " + REWRITE_KEYS + ";", 2);
+                "select sum(case when score is null or score <> " + REWRITE_SCORE_BASE + " + id then 1 else 0 end) stale,"
+                        + " max(score) mx, count(*) c from " + table + " where id <= " + REWRITE_KEYS + ";", 3,
+                cells -> "0".equals(cells.get(0)) && String.valueOf(REWRITE_KEYS).equals(cells.get(2)));
+        Assert.assertEquals("every rewritten key must be visible", REWRITE_KEYS,
+                Long.parseLong(phase2.get(2)));
         Assert.assertEquals(
                 "latest-wins must hold for the rewritten keys (stale rows readback " + phase2 + ")",
                 0L, Long.parseLong(phase2.get(0).trim()));
@@ -254,7 +277,7 @@ public class DynamicShuffleSinkRecoverySystemTest {
         env.enableCheckpointing(1_000L);
         Configuration conf = new Configuration();
         conf.setString("io.tmp.dirs", runTmpDir.getAbsolutePath());
-        conf.setString("restart-strategy", "fixed-delay");
+        conf.set(org.apache.flink.configuration.RestartStrategyOptions.RESTART_STRATEGY, "fixed-delay");
         conf.setString("restart-strategy.fixed-delay.attempts", "5");
         conf.setString("restart-strategy.fixed-delay.delay", "2s");
         env.configure(conf, DynamicShuffleSinkRecoverySystemTest.class.getClassLoader());
@@ -300,21 +323,18 @@ public class DynamicShuffleSinkRecoverySystemTest {
                 tEnv.executeSql("insert into odps_sink select id, score, ds from src");
         JobClient job = result.getJobClient().orElseThrow(
                 () -> new IllegalStateException("INSERT must return a job client"));
+        // A local MiniCluster can close its REST endpoint as soon as the job terminates.
+        // Keep the original result future so a later status query cannot mask that outcome.
+        CompletableFuture<?> completion = job.getJobExecutionResult();
         try {
-            result.await(180, TimeUnit.SECONDS);
+            completion.get(180, TimeUnit.SECONDS);
         } finally {
             try {
-                // Service throttling must not leave a live writer after a timeout/test failure.
-                if (!job.getJobStatus().get(30, TimeUnit.SECONDS).isTerminalState()) {
+                if (!completion.isDone()) {
                     job.cancel().get(60, TimeUnit.SECONDS);
                     System.out.println("[fm14] cancelled unfinished " + phase + " job=" + job.getJobID());
-                    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
-                    while (!job.getJobStatus().get(10, TimeUnit.SECONDS).isTerminalState()) {
-                        if (System.nanoTime() >= deadline) {
-                            throw new IllegalStateException("Cancelled job did not terminate: " + job.getJobID());
-                        }
-                        Thread.sleep(200L);
-                    }
+                    // Cancellation completes the job result exceptionally. Still require termination.
+                    completion.handle((value, failure) -> null).get(60, TimeUnit.SECONDS);
                 }
             } finally {
                 env.close();
@@ -352,8 +372,8 @@ public class DynamicShuffleSinkRecoverySystemTest {
             } else {
                 SOURCE_OPENS.incrementAndGet();
             }
-            final int subtask = getRuntimeContext().getIndexOfThisSubtask();
-            final int spread = getRuntimeContext().getNumberOfParallelSubtasks();
+            final int subtask = FlinkRuntime.subtask(getRuntimeContext());
+            final int spread = FlinkRuntime.parallelism(getRuntimeContext());
             for (int id = 1; id <= numRows; id++) {
                 if (id % spread != subtask) {
                     continue; // disjoint id ranges per instance: union == all ids, no overlap
@@ -383,13 +403,15 @@ public class DynamicShuffleSinkRecoverySystemTest {
     // SQL helpers
     // ==========================================================================
 
-    private static List<String> awaitRow(String sql, int minTokens) throws Exception {
+    // An aggregate returns a row even before the new data is visible to SQL.
+    private static List<String> awaitRow(String sql, int minTokens, Predicate<List<String>> ready)
+            throws Exception {
         long deadline = System.currentTimeMillis() + SQL_DEADLINE_MS;
         List<String> tokens = new ArrayList<>();
         while (System.currentTimeMillis() < deadline) {
             String raw = execSql(sql);
             tokens = parseResult(raw);
-            if (tokens.size() >= minTokens) {
+            if (tokens.size() >= minTokens && ready.test(tokens)) {
                 return tokens;
             }
             System.out.printf("[fm14] readback not settled yet (%s) -> %s, retrying%n", sql, tokens);

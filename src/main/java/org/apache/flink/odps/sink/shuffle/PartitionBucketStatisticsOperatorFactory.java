@@ -78,7 +78,7 @@ public class PartitionBucketStatisticsOperatorFactory
             }
         });
 
-        operator.setup(parameters.getContainingTask(), parameters.getStreamConfig(), parameters.getOutput());
+        operator.initialize(parameters);
 
         @SuppressWarnings("unchecked")
         O result = (O) operator;

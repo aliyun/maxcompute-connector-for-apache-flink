@@ -64,7 +64,8 @@ public class FlinkCacheViewTest {
     }
 
     private static boolean available(ResultSubpartitionView view, boolean credit) throws Exception {
-        Class<?> parameter = org.apache.flink.runtime.util.EnvironmentInformation.getVersion().startsWith("1.20.")
+        String version = org.apache.flink.runtime.util.EnvironmentInformation.getVersion();
+        Class<?> parameter = version.startsWith("1.20.") || version.startsWith("2.")
                 ? boolean.class : int.class;
         Object value = parameter == boolean.class ? credit : (Object) (credit ? 1 : 0);
         Object availability = ResultSubpartitionView.class.getMethod("getAvailabilityAndBacklog", parameter)

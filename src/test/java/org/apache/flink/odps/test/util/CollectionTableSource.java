@@ -19,11 +19,11 @@
 
 package org.apache.flink.odps.test.util;
 
-import org.apache.flink.api.common.ExecutionConfig;
 import org.apache.flink.api.common.io.InputFormat;
 import org.apache.flink.api.common.typeinfo.TypeInformation;
 import org.apache.flink.api.java.io.CollectionInputFormat;
 import org.apache.flink.api.java.typeutils.RowTypeInfo;
+import org.apache.flink.odps.shim.FlinkTestRuntime;
 import org.apache.flink.table.api.TableSchema;
 import org.apache.flink.table.sources.InputFormatTableSource;
 import org.apache.flink.table.types.DataType;
@@ -55,7 +55,7 @@ public class CollectionTableSource extends InputFormatTableSource<Row> {
 
     @Override
     public InputFormat<Row, ?> getInputFormat() {
-        return new CollectionInputFormat<>(data, rowTypeInfo.createSerializer(new ExecutionConfig()));
+        return new CollectionInputFormat<>(data, FlinkTestRuntime.serializer(rowTypeInfo));
     }
 
     @Override

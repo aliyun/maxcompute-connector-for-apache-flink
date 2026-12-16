@@ -29,6 +29,7 @@ import com.aliyun.odps.table.enviroment.EnvironmentSettings;
 import org.apache.flink.api.common.state.CheckpointListener;
 import org.apache.flink.configuration.Configuration;
 import org.apache.flink.odps.FlinkOdpsException;
+import org.apache.flink.odps.shim.FlinkRuntime;
 import org.apache.flink.odps.sink.partition.PartitionAssigner;
 import org.apache.flink.odps.sink.partition.PartitionComputer;
 import org.apache.flink.odps.sink.partition.TablePartitionAssigner;
@@ -119,14 +120,14 @@ public abstract class OdpsWriteFunction<I>
     }
 
     @Override
-    public void open(Configuration parameters) throws IOException {
+    protected void openWriter() throws IOException {
         this.settings = TableUtils.getEnvironmentSettings(getOdps(), odpsConf.getTunnelEndpoint(), config);
     }
 
     @Override
     public void initializeState(FunctionInitializationContext context) throws Exception {
-        this.taskID = getRuntimeContext().getIndexOfThisSubtask();
-        this.taskParallel = getRuntimeContext().getNumberOfParallelSubtasks();
+        this.taskID = FlinkRuntime.subtask(getRuntimeContext());
+        this.taskParallel = FlinkRuntime.parallelism(getRuntimeContext());
         this.inputEnded = false;
     }
 

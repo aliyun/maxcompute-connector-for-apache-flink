@@ -22,7 +22,14 @@ public class FlinkSinkAdapterTest {
     public void legacySink2ContextReachesTheSharedWriter() throws Exception {
         AtomicInteger subtask = new AtomicInteger(-1);
         FlinkSinkAdapter<Object> adapter = (index, timers) -> { subtask.set(index); return null; };
-        adapter.createWriter((Sink.InitContext) context(Sink.InitContext.class));
+        if (org.apache.flink.runtime.util.EnvironmentInformation.getVersion().startsWith("2.")) {
+            // Sink.InitContext was removed. Only the WriterInitContext overload may remain.
+            assertEquals(1, java.util.Arrays.stream(Sink.class.getMethods())
+                    .filter(method -> method.getName().equals("createWriter")).count());
+            return;
+        }
+        Class<?> legacy = Class.forName("org.apache.flink.api.connector.sink2.Sink$InitContext");
+        Sink.class.getMethod("createWriter", legacy).invoke(adapter, context(legacy));
         assertEquals(7, subtask.get());
     }
 
@@ -45,6 +52,8 @@ public class FlinkSinkAdapterTest {
 
     private static Object context(Class<?> type) {
         return Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type}, (p, method, args) -> {
+            if (method.getName().equals("getTaskInfo")) { return context(method.getReturnType()); }
+            if (method.getName().equals("getIndexOfThisSubtask")) { return 7; }
             if (method.getName().equals("getSubtaskId")) { return 7; }
             if (method.getName().equals("getProcessingTimeService")) { return null; }
             throw new AssertionError("Unexpected runtime dependency: " + method);

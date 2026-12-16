@@ -15,11 +15,12 @@ spec.loader.exec_module(publish)
 
 
 class PublicationIdentityTest(unittest.TestCase):
-    def test_accepts_parent_and_four_runtime_coordinates(self):
+    def test_accepts_parent_and_five_runtime_coordinates(self):
         expected = publish.expected_coordinates('v1.0.2')
-        self.assertEqual(5, len(expected))
+        self.assertEqual(6, len(expected))
         self.assertIn('pkg:maven/com.aliyun.odps/flink-connector-maxcompute@1.0.2-1.18', expected)
         self.assertIn('pkg:maven/com.aliyun.odps/flink-connector-maxcompute@1.0.2-1.20', expected)
+        self.assertIn('pkg:maven/com.aliyun.odps/flink-connector-maxcompute@1.0.2-2.4', expected)
 
     def test_rejects_mutable_or_malformed_versions(self):
         for tag in ('main', 'v1.0.2-SNAPSHOT', '../v1.0.2', 'v1.0'):
@@ -46,7 +47,7 @@ class PublicationIdentityTest(unittest.TestCase):
 
     def test_requires_and_verifies_every_exact_bundle_file(self):
         files = publish.expected_files('v1.0.3')
-        self.assertEqual(25, len(files))
+        self.assertEqual(31, len(files))
         valid = files | {name + '.asc' for name in files}
         with tempfile.TemporaryDirectory() as directory:
             bundle = Path(directory) / 'central-bundle.zip'
@@ -60,7 +61,7 @@ class PublicationIdentityTest(unittest.TestCase):
                 else:
                     with patch.object(publish, 'verify_signature') as verify:
                         manifest = publish.verify_bundle(bundle, files, verify)
-                    self.assertEqual(25, verify.call_count)
+                    self.assertEqual(31, verify.call_count)
                     self.assertEqual(valid, manifest.keys())
                     with self.assertRaisesRegex(ValueError, 'Bad signature'):
                         with patch.object(publish, 'verify_signature', side_effect=ValueError('Bad signature')):
@@ -74,7 +75,7 @@ class PublicationIdentityTest(unittest.TestCase):
         missing = urllib.error.HTTPError('', 404, 'Not found', {}, None)
         with patch.object(publish.urllib.request, 'urlopen', side_effect=missing) as request:
             publish.check_unpublished(files)
-            self.assertEqual(5, request.call_count)
+            self.assertEqual(6, request.call_count)
 
     def test_fails_if_published_bytes_differ(self):
         with patch.object(publish.urllib.request, 'urlopen', return_value=BytesIO(b'changed')):

@@ -1,8 +1,9 @@
 # Test entry points
 
 Maven commands from the repository root build all runtime modules. Add
-`-pl flink/1.16 -am` (or `flink/1.17`, `flink/1.18`, `flink/1.20`) to select one. The Emulator
+`-pl flink/1.16 -am` (or `flink/1.17`, `flink/1.18`, `flink/1.20`, `flink/2.4`) to select one. The Emulator
 runner and readiness reporter accept `--flink-line` and default to `1.20`.
+For 2.4, follow the [preview dependency instructions](multi-version.md#flink-24-preview).
 Reports below are relative to the selected module's `flink/<line>/` directory.
 
 | Suite | Entry | Coverage and prerequisites |
@@ -10,8 +11,8 @@ Reports below are relative to the selected module's `flink/<line>/` directory.
 | Emulator | `python3 tools/run-emulator-tests.py` | Disposable Docker service, dummy credentials; reusable SQL journeys and parameter matrices for types, Catalog, Source, write modes, concurrent writes and fault recovery. Fails on unavailable Docker or protocol mismatch; no cloud identity. |
 | Offline | `mvn clean verify` | Latest-partition discovery/read/state/options, shuffle assignment/coordinator/recovery, real MiniCluster fault injection, restored Catalog/Table factory validation and schema/type conversion, environment guards. No service identity needed. |
 | Distributed jar | `mvn -Ppublic,release-artifacts clean verify` | Uses the shaded jar plus provided Flink dependencies in an isolated class loader. Checks Factory, Session, Jackson Module/JsonFactory/ObjectCodec SPI, XML transport with JDK StAX, quoted SQL CSV readback, legal files and the exact bundled dependency closure. |
-| Latest partition E2E | `mvn -Pmaxcompute-integration -Dit.test=LatestPartitionE2EITCase -Dmaxcompute.e2e.allow-write=true verify` | PK Delta and PK DLMV, latest-partition switch, ignored writes to old partitions, checkpoint commit and injected restart. Needs a schema-capable test project with CDC/DLMV support. |
-| Dynamic shuffle E2E | `mvn -Pmaxcompute-integration -Dit.test=DynamicShuffleSinkRecoverySystemTest -Dmaxcompute.e2e.allow-write=true verify` | 20,000 PK rows over four partitions, injected restart, SQL no-loss/idempotency readback, 5,000 latest-value rewrites and resource cleanup. |
+| Latest partition E2E | `mvn -Pmaxcompute-integration -Dit.test=LatestPartitionE2EITCase -Dmaxcompute.e2e.allow-write=true verify` | PK Delta and PK DLMV, latest-partition switch, ignored writes to old partitions, checkpoint commit and injected restart. Needs a schema-capable test project with CDC/DLMV support. For slow SQL queues, set `-Dmaxcompute.e2e.latest.timeout-seconds=1800` to increase the per-scenario deadline (default 480 seconds). Individual row and checkpoint deadlines stay unchanged. |
+| Dynamic shuffle E2E | `mvn -Pmaxcompute-integration -Dit.test=DynamicShuffleSinkRecoverySystemTest -Dmaxcompute.e2e.allow-write=true verify` | 20,000 PK rows over four partitions, injected restart, SQL no-loss/idempotency readback, 5,000 latest-value rewrites and resource cleanup. The fixture uses 16 buckets. For projects with limited small-file quotas, `-Dmaxcompute.e2e.shuffle.buckets=4` changes only the isolated test table layout. Set `-Dmaxcompute.e2e.shuffle.existing-partitions=true` to pre-create the four target partitions and isolate failover from partition visibility. The default exercises creation during the job. |
 | Storage V2 PK changelog E2E | `mvn -pl flink/1.20 -am -Pmaxcompute-integration -Dit.test=StorageV2PkChangelogITCase -Dmaxcompute.e2e.allow-write=true verify` | Real Flink SQL to Storage V2 (`sink.coordinator.enable=false`): unpartitioned/static/dynamic PK Delta tables, update-before/after pairs, key-only deletes, absent/repeated deletes, null overwrites, replay, delete/reinsert, ordered updates across Arrow batches and partition isolation. Four checkpointed phases each use independent MaxCompute SQL exact-row assertions. No injected failure or exactly-once/recovery claim. |
 
 The hosted build and Emulator jobs can resolve dependencies and plugins through
@@ -367,7 +368,7 @@ covered; blindly clearing less state or retrying bootstrap changes that protocol
 `EmulatorYieldMitigationITCase` covers the in-memory writer with a two-second
 checkpoint interval and a one-second minimum pause. `EmulatorYieldRecoveryITCase`
 uses the same quiet window, with one deliberately slow upstream callback on the
-first attempt to overlap a checkpoint. It verifies timeout, one actual restart and
+first attempt that spans the next checkpoint and its ten-second deadline. It verifies timeout, one actual restart and
 restoration of the upstream burst state. Recovery checks every key and value and
 allows only bounded append replay. These classes use three subtasks and an existing
 dynamic partition; their timing values are fixture settings.

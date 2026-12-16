@@ -16,7 +16,6 @@ package org.apache.flink.odps.sink.serializer;
  * @author dingxin ()
  */
 import org.apache.arrow.vector.VectorSchemaRoot;
-import org.apache.flink.api.common.ExecutionConfig;
 import org.apache.flink.api.common.typeinfo.TypeInformation;
 import org.apache.flink.api.common.typeutils.TypeSerializer;
 
@@ -54,7 +53,8 @@ public class VectorSchemaRootTypeInfo extends TypeInformation<VectorSchemaRoot> 
     }
 
     @Override
-    public TypeSerializer<VectorSchemaRoot> createSerializer(ExecutionConfig config) {
+    public TypeSerializer<VectorSchemaRoot> createSerializer(
+            org.apache.flink.api.common.ExecutionConfig config) {
         return new VectorSchemaRootSerializer();
     }
 

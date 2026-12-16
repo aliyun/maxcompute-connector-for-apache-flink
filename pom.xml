@@ -13,6 +13,7 @@
         <module>flink/1.17</module>
         <module>flink/1.18</module>
         <module>flink/1.20</module>
+        <module>flink/2.4</module>
     </modules>
 
     <name>MaxCompute Connector for Apache Flink®</name>
@@ -62,6 +63,7 @@
         <coverage.argLine></coverage.argLine>
         <flink.version>1.20.4</flink.version>
         <flink.line>1.20</flink.line>
+        <flink.api.line>1.x</flink.api.line>
         <connector.root>${project.basedir}</connector.root>
         <scala.binary.version>2.12</scala.binary.version>
         <odps.sdk.version>0.62.0-public</odps.sdk.version>
@@ -113,7 +115,7 @@
         </dependency>
         <dependency>
             <groupId>org.apache.flink</groupId>
-            <artifactId>flink-java</artifactId>
+            <artifactId>flink-streaming-java</artifactId>
             <version>${flink.version}</version>
             <scope>provided</scope>
         </dependency>
@@ -315,7 +317,20 @@
                         <phase>generate-sources</phase>
                         <goals><goal>add-source</goal></goals>
                         <configuration>
-                            <sources><source>${flink.shim.source}</source></sources>
+                            <sources>
+                                <source>${flink.shim.source}</source>
+                                <source>${connector.root}/src/main/shims/flink-${flink.api.line}/api</source>
+                            </sources>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>flink-test-shim</id>
+                        <phase>generate-test-sources</phase>
+                        <goals><goal>add-test-source</goal></goals>
+                        <configuration>
+                            <sources>
+                                <source>${connector.root}/src/test/shims/flink-${flink.api.line}/java</source>
+                            </sources>
                         </configuration>
                     </execution>
                 </executions>

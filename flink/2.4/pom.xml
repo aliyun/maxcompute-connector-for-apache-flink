@@ -1,0 +1,166 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>com.aliyun.odps</groupId>
+        <artifactId>flink-connector-maxcompute-parent</artifactId>
+        <version>1.0.3</version>
+        <relativePath>../../pom.xml</relativePath>
+    </parent>
+    <artifactId>flink-connector-maxcompute</artifactId>
+    <version>1.0.3-2.4</version>
+    <name>MaxCompute Connector for Apache Flink® (2.4)</name>
+    <properties>
+        <connector.root>${project.basedir}/../..</connector.root>
+        <flink.line>2.4</flink.line>
+        <flink.api.line>2.4</flink.api.line>
+        <flink.shim.source>${connector.root}/src/main/shims/flink-2.4/java</flink.shim.source>
+        <flink.version>2.4.0</flink.version>
+    </properties>
+    <build>
+        <sourceDirectory>${project.build.directory}/flink-api/main/java</sourceDirectory>
+        <testSourceDirectory>${project.build.directory}/flink-api/test/java</testSourceDirectory>
+        <plugins>
+            <plugin>
+                <groupId>org.jacoco</groupId>
+                <artifactId>jacoco-maven-plugin</artifactId>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-antrun-plugin</artifactId>
+                <!-- Flink 2 moved these public types. Relocate only qualified names, never
+                     expressions or method bodies. Behavioral differences live in the shims. -->
+                <executions>
+                    <execution>
+                        <id>relocate-flink-types</id>
+                        <phase>generate-sources</phase>
+                        <goals><goal>run</goal></goals>
+                        <configuration>
+                            <target>
+                                <delete dir="${project.build.directory}/flink-api"/>
+                                <copy todir="${project.build.directory}/flink-api" encoding="UTF-8">
+                                    <fileset dir="${connector.root}/src" includes="main/java/**/*.java,test/java/**/*.java"/>
+                                    <filterchain>
+                                        <tokenfilter>
+                                            <replacestring from="org.apache.flink.api.common.ExecutionConfig"
+                                                           to="org.apache.flink.api.common.serialization.SerializerConfig"/>
+                                            <replacestring from="org.apache.flink.table.api.TableSchema"
+                                                           to="org.apache.flink.table.legacy.api.TableSchema"/>
+                                            <replacestring from="org.apache.flink.table.api.constraints."
+                                                           to="org.apache.flink.table.legacy.api.constraints."/>
+                                            <replacestring from="org.apache.flink.table.sources.InputFormatTableSource"
+                                                           to="org.apache.flink.legacy.table.sources.InputFormatTableSource"/>
+                                            <replacestring from="org.apache.flink.api.java.io.CollectionInputFormat"
+                                                           to="org.apache.flink.streaming.api.legacy.io.CollectionInputFormat"/>
+                                            <replacestring from="org.apache.flink.api.connector.sink2.Sink.InitContext"
+                                                           to="org.apache.flink.api.connector.sink2.WriterInitContext"/>
+                                            <replacestring from="org.apache.flink.streaming.api.functions.sink.SinkFunction"
+                                                           to="org.apache.flink.streaming.api.functions.sink.legacy.SinkFunction"/>
+                                            <replacestring from="org.apache.flink.streaming.api.functions.sink.RichSinkFunction"
+                                                           to="org.apache.flink.streaming.api.functions.sink.legacy.RichSinkFunction"/>
+                                            <replacestring from="org.apache.flink.streaming.api.functions.sink.DiscardingSink"
+                                                           to="org.apache.flink.streaming.api.functions.sink.legacy.DiscardingSink"/>
+                                            <replacestring from="org.apache.flink.streaming.api.functions.source.SourceFunction"
+                                                           to="org.apache.flink.streaming.api.functions.source.legacy.SourceFunction"/>
+                                            <replacestring from="org.apache.flink.streaming.api.functions.source.RichParallelSourceFunction"
+                                                           to="org.apache.flink.streaming.api.functions.source.legacy.RichParallelSourceFunction"/>
+                                        </tokenfilter>
+                                    </filterchain>
+                                </copy>
+                            </target>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>build-helper-maven-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
+    <profiles>
+        <profile>
+            <id>maxcompute-integration</id>
+            <build><plugins><plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-failsafe-plugin</artifactId>
+            </plugin></plugins></build>
+        </profile>
+        <profile>
+            <id>public</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-dependency-plugin</artifactId>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-failsafe-plugin</artifactId>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-shade-plugin</artifactId>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+        <profile>
+            <id>emulator</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-failsafe-plugin</artifactId>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+        <profile>
+            <id>release-artifacts</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-source-plugin</artifactId>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-javadoc-plugin</artifactId>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+        <profile>
+            <id>release</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-enforcer-plugin</artifactId>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-failsafe-plugin</artifactId>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-gpg-plugin</artifactId>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
+</project>

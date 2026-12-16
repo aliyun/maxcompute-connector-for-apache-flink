@@ -17,7 +17,7 @@ from pathlib import Path
 from zipfile import ZipFile
 
 REPOSITORY = 'aliyun/maxcompute-connector-for-apache-flink'
-LINES = ('1.16', '1.17', '1.18', '1.20')
+LINES = ('1.16', '1.17', '1.18', '1.20', '2.4')
 CENTRAL = 'https://repo.maven.apache.org/maven2/'
 FINGERPRINT = 'ED90EBD8DF6C57084271C1250A1D7EE6B719FD89'
 DEPLOYMENT_PATTERN = r'[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}'

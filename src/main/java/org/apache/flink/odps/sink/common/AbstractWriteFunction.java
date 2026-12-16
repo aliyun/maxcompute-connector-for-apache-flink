@@ -20,9 +20,9 @@
 package org.apache.flink.odps.sink.common;
 
 import org.apache.flink.configuration.Configuration;
+import org.apache.flink.odps.shim.FlinkRuntime;
 import org.apache.flink.runtime.operators.coordination.OperatorEvent;
 import org.apache.flink.runtime.operators.coordination.OperatorEventGateway;
-import org.apache.flink.streaming.api.functions.ProcessFunction;
 import org.apache.flink.streaming.api.graph.StreamConfig;
 import org.apache.flink.streaming.api.operators.BoundedOneInput;
 import org.apache.flink.api.common.operators.MailboxExecutor;
@@ -31,7 +31,7 @@ import org.apache.flink.streaming.runtime.tasks.StreamTask;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-public abstract class AbstractWriteFunction<I> extends ProcessFunction<I, Object> implements BoundedOneInput {
+public abstract class AbstractWriteFunction<I> extends FlinkRuntime.WriteFunction<I> implements BoundedOneInput {
 
     private static final Logger LOG = LoggerFactory.getLogger(AbstractWriteFunction.class);
 

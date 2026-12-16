@@ -21,6 +21,7 @@ package org.apache.flink.odps.sink.shuffle;
 import java.util.HashMap;
 import java.util.Map;
 
+import org.apache.flink.odps.shim.FlinkRuntime;
 import org.apache.flink.runtime.operators.coordination.OperatorEventGateway;
 import org.apache.flink.runtime.state.StateSnapshotContext;
 import org.apache.flink.streaming.api.operators.AbstractStreamOperator;
@@ -61,6 +62,10 @@ import org.slf4j.LoggerFactory;
  */
 public class PartitionBucketStatisticsOperator extends AbstractStreamOperator<RowData>
         implements OneInputStreamOperator<RowData, RowData> {
+    void initialize(org.apache.flink.streaming.api.operators.StreamOperatorParameters<RowData> parameters) {
+        setup(parameters.getContainingTask(), parameters.getStreamConfig(), parameters.getOutput());
+    }
+
 
     private static final Logger LOG = LoggerFactory.getLogger(PartitionBucketStatisticsOperator.class);
     private static final long serialVersionUID = 2L;
@@ -98,7 +103,7 @@ public class PartitionBucketStatisticsOperator extends AbstractStreamOperator<Ro
         super.open();
         PartitionBucketAssignmentRegistry.getInstance().register(operatorUid);
         LOG.info("PartitionBucketStatisticsOperator opened on subtask {}, operatorUid={}",
-                getRuntimeContext().getIndexOfThisSubtask(), operatorUid);
+                FlinkRuntime.subtask(getRuntimeContext()), operatorUid);
     }
 
     @Override
@@ -140,7 +145,7 @@ public class PartitionBucketStatisticsOperator extends AbstractStreamOperator<Ro
         }
 
         if (!localStats.isEmpty()) {
-            int subtaskIndex = getRuntimeContext().getIndexOfThisSubtask();
+            int subtaskIndex = FlinkRuntime.subtask(getRuntimeContext());
             PartitionBucketStatistics stats = new PartitionBucketStatistics(subtaskIndex);
             for (Map.Entry<PartitionBucketKey, Long> entry : localStats.entrySet()) {
                 stats.increment(entry.getKey(), entry.getValue());

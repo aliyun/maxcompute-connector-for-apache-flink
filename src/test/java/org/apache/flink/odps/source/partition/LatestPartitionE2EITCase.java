@@ -27,7 +27,6 @@ import com.aliyun.odps.table.configuration.IncrementalOptions;
 import com.aliyun.odps.task.SQLTask;
 import com.aliyun.odps.type.TypeInfoFactory;
 import org.apache.flink.api.common.eventtime.WatermarkStrategy;
-import org.apache.flink.api.common.restartstrategy.RestartStrategies;
 import org.apache.flink.api.common.state.CheckpointListener;
 import org.apache.flink.api.common.state.ListState;
 import org.apache.flink.api.common.state.ListStateDescriptor;
@@ -35,6 +34,7 @@ import org.apache.flink.api.common.typeinfo.Types;
 import org.apache.flink.configuration.Configuration;
 import org.apache.flink.core.execution.JobClient;
 import org.apache.flink.odps.schema.OdpsColumn;
+import org.apache.flink.odps.shim.FlinkTestRuntime;
 import org.apache.flink.odps.source.ContinuousOdpsSource;
 import org.apache.flink.odps.source.OdpsSplitStrategy;
 import org.apache.flink.odps.source.OdpsStartupMode;
@@ -51,7 +51,9 @@ import org.apache.flink.table.runtime.typeutils.InternalTypeInfo;
 import org.apache.flink.table.types.logical.BigIntType;
 import org.apache.flink.table.types.logical.RowType;
 import org.apache.flink.table.types.logical.VarCharType;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.Timeout;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -81,16 +83,21 @@ import static org.junit.Assert.*;
  * The source, enumerator, reader, session planner and checkpoint machinery are all production code.
  */
 public class LatestPartitionE2EITCase {
-    @Test(timeout = 480000)
+    // Each scenario contains several sequential service-side SQL jobs and optional MV rebuilds.
+    @Rule
+    public final Timeout scenarioTimeout = Timeout.seconds(
+            Math.max(1L, Long.getLong("maxcompute.e2e.latest.timeout-seconds", 480L)));
+
+    @Test
     public void deltaSwitchAndCheckpointRecovery() throws Exception { runScenario(false); }
 
-    @Test(timeout = 480000)
+    @Test
     public void dlmvSwitchAndCheckpointRecovery() throws Exception { runScenario(true); }
 
     private void runScenario(boolean materializedView) throws Exception {
         assertEquals("Explicit isolated-table write authorization required", "true",
                 System.getProperty("maxcompute.e2e.allow-write"));
-        assertEquals("Run this Flink 1.17 E2E with JDK 17", "17", System.getProperty("java.specification.version"));
+        assertEquals("Run this E2E with JDK 17", "17", System.getProperty("java.specification.version"));
         OdpsConf conf = MaxComputeTestEnvironment.getOdpsConf();
         String project = conf.getProject();
         conf.setProperty("scan.partition.latest", "true");
@@ -130,8 +137,8 @@ public class LatestPartitionE2EITCase {
             env.getConfig().disableClosureCleaner();
             env.enableCheckpointing(500);
             env.getCheckpointConfig().setCheckpointTimeout(60000);
-            env.getCheckpointConfig().setCheckpointStorage(directory.resolve("checkpoints").toUri().toString());
-            env.setRestartStrategy(RestartStrategies.fixedDelayRestart(2, 1000));
+            FlinkTestRuntime.checkpoints(env, directory.resolve("checkpoints").toUri().toString());
+            FlinkTestRuntime.restart(env, 2, 1000);
             RowType rowType = RowType.of(new BigIntType(), new BigIntType(), new VarCharType());
             ContinuousOdpsSource source = new ContinuousOdpsSource(conf, true,
                     TableIdentifier.of(project, "default", target), Collections.emptyList(),

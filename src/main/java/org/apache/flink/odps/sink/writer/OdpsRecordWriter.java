@@ -88,9 +88,9 @@ public abstract class OdpsRecordWriter implements DataWriter<Record> {
         this.identifier = identifier;
         this.partition = partition;
         this.config = config;
-        this.maxRetries = config.getInteger(OdpsOptions.RETRY_MAX_TIMES);
-        this.retryDelay = config.getLong(OdpsOptions.RETRY_DELAY_MILLIS);
-        this.compressOption = OdpsUtils.compressOptionOf(config.getString(OdpsOptions.SINK_COMPRESS_ALGO));
+        this.maxRetries = config.get(OdpsOptions.RETRY_MAX_TIMES);
+        this.retryDelay = config.get(OdpsOptions.RETRY_DELAY_MILLIS);
+        this.compressOption = OdpsUtils.compressOptionOf(config.get(OdpsOptions.SINK_COMPRESS_ALGO));
         this.catchSize = new AtomicLong(0L);
         open();
         // 调用子类初始化资源的方法

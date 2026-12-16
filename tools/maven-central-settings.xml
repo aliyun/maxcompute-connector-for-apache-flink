@@ -8,7 +8,7 @@
         </mirror>
         <mirror>
             <id>central-only</id>
-            <mirrorOf>*</mirrorOf>
+            <mirrorOf>*,!flink-2.4-rc2</mirrorOf>
             <url>https://repo.maven.apache.org/maven2</url>
         </mirror>
     </mirrors>
@@ -35,6 +35,18 @@
                     <url>https://repo1.maven.org/maven2</url>
                 </pluginRepository>
             </pluginRepositories>
+        </profile>
+        <!-- Optional, isolated verification only. Never enable this profile for publication. -->
+        <profile>
+            <id>flink-2.4-rc2</id>
+            <repositories>
+                <repository>
+                    <id>flink-2.4-rc2</id>
+                    <url>https://repository.apache.org/content/repositories/orgapacheflink-1981/</url>
+                    <releases><checksumPolicy>fail</checksumPolicy></releases>
+                    <snapshots><enabled>false</enabled></snapshots>
+                </repository>
+            </repositories>
         </profile>
     </profiles>
 </settings>

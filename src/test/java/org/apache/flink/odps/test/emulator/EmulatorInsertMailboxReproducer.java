@@ -27,9 +27,10 @@ import com.google.gson.Gson;
 import org.apache.flink.api.common.JobExecutionResult;
 import org.apache.flink.api.common.state.ListState;
 import org.apache.flink.api.common.state.ListStateDescriptor;
+import org.apache.flink.odps.shim.FlinkRuntime;
+import org.apache.flink.odps.shim.FlinkTestRuntime;
 import org.apache.flink.runtime.state.StateInitializationContext;
 import org.apache.flink.runtime.state.StateSnapshotContext;
-import org.apache.flink.api.common.restartstrategy.RestartStrategies;
 import org.apache.flink.api.common.functions.FlatMapFunction;
 import org.apache.flink.configuration.Configuration;
 import org.apache.flink.core.execution.JobClient;
@@ -38,7 +39,9 @@ import org.apache.flink.odps.util.OdpsConf;
 import org.apache.flink.odps.util.OdpsPipeline;
 import org.apache.flink.streaming.api.environment.StreamExecutionEnvironment;
 import org.apache.flink.streaming.api.operators.AbstractStreamOperator;
+import org.apache.flink.streaming.api.operators.ChainingStrategy;
 import org.apache.flink.streaming.api.operators.OneInputStreamOperator;
+import org.apache.flink.streaming.api.transformations.OneInputTransformation;
 import org.apache.flink.streaming.runtime.streamrecord.StreamRecord;
 import org.apache.flink.table.data.GenericRowData;
 import org.apache.flink.table.data.RowData;
@@ -100,6 +103,7 @@ public class EmulatorInsertMailboxReproducer extends EmulatorWriteHarness {
         return Integer.getInteger("emulator.mailbox.completion.timeout-seconds", 15);
     }
 
+    private static final long CHECKPOINT_TIMEOUT_MILLIS = 10_000L;
     private static final int ROWS = Integer.getInteger("emulator.mailbox.rows", 10032);
 
     @Test(timeout = 90000)
@@ -146,10 +150,7 @@ public class EmulatorInsertMailboxReproducer extends EmulatorWriteHarness {
                                 + ",\"ttl_seconds\":120}");
             StreamExecutionEnvironment env = StreamExecutionEnvironment.getExecutionEnvironment();
             env.setParallelism(parallelism());
-            env.setRestartStrategy(
-                    restartAttempts() == 0
-                            ? RestartStrategies.noRestart()
-                            : RestartStrategies.fixedDelayRestart(restartAttempts(), 100));
+            FlinkTestRuntime.restart(env, restartAttempts(), 100);
             RowType type =
                     dynamic()
                             ? RowType.of(
@@ -178,22 +179,27 @@ public class EmulatorInsertMailboxReproducer extends EmulatorWriteHarness {
             org.apache.flink.streaming.api.datastream.DataStream<RowData> input;
             if (rollover) {
                 env.enableCheckpointing(checkpointIntervalMillis());
-                env.getCheckpointConfig().setCheckpointTimeout(10000);
+                env.getCheckpointConfig().setCheckpointTimeout(CHECKPOINT_TIMEOUT_MILLIS);
                 env.getCheckpointConfig().setMaxConcurrentCheckpoints(1);
                 env.getCheckpointConfig().setMinPauseBetweenCheckpoints(checkpointMinPauseMillis());
                 env.getCheckpointConfig().setTolerableCheckpointFailureNumber(9999);
                 input =
                         env.fromSequence(0, 499L * parallelism())
-                                .map(
-                                        value -> {
-                                            Thread.sleep(10);
-                                            return value;
-                                        })
-                                .returns(org.apache.flink.api.common.typeinfo.Types.LONG)
                                 .transform(
                                         "burst after first complete checkpoint",
                                         InternalTypeInfo.of(type),
-                                        new CheckpointBurst(dynamic(), expectRecovery() ? checkpointIntervalMillis() + 150 : 0));
+                                        new CheckpointBurst(
+                                                dynamic(),
+                                                // Overlapping the next barrier alone does not
+                                                // guarantee a timeout on a fast coordinator.
+                                                recovering
+                                                        ? checkpointIntervalMillis()
+                                                                + CHECKPOINT_TIMEOUT_MILLIS + 150
+                                                        : 0));
+                // Older runtimes start custom operators in a new chain by default. Keep
+                // pacing in the source task so it cannot finish before the first barrier.
+                ((OneInputTransformation<?, ?>) input.getTransformation())
+                        .setChainingStrategy(ChainingStrategy.ALWAYS);
             } else {
                 input =
                         env.fromSequence(0, parallelism() - 1L)
@@ -378,6 +384,8 @@ public class EmulatorInsertMailboxReproducer extends EmulatorWriteHarness {
         private boolean seeded;
         private boolean ready;
         private boolean restored;
+        private Long firstBurstSnapshot;
+        private boolean burstCheckpointComplete;
         private final boolean dynamic;
         private final long firstRolloverDelayMillis;
         private transient ListState<Integer> progress;
@@ -410,11 +418,20 @@ public class EmulatorInsertMailboxReproducer extends EmulatorWriteHarness {
         public void snapshotState(StateSnapshotContext context) throws Exception {
             super.snapshotState(context);
             progress.update(Collections.singletonList((seeded ? 1 : 0) | (emitted ? 2 : 0)));
+            if (emitted && firstBurstSnapshot == null) {
+                firstBurstSnapshot = context.getCheckpointId();
+            }
         }
 
         @Override
         public void processElement(StreamRecord<Long> record) throws Exception {
-            long offset = getRuntimeContext().getIndexOfThisSubtask() * (ROWS + 1L);
+            // Keep normal input active across the seed and rollover barriers. Once a
+            // snapshot containing this burst completes, remaining inputs emit no data.
+            // Sleeping on them would spend the mailbox deadline on synthetic idle time.
+            if (!burstCheckpointComplete) {
+                Thread.sleep(10);
+            }
+            long offset = FlinkRuntime.subtask(getRuntimeContext()) * (ROWS + 1L);
             if (!seeded) {
                 seeded = true;
                 output.collect(new StreamRecord<>(row(offset, dynamic)));
@@ -439,6 +456,9 @@ public class EmulatorInsertMailboxReproducer extends EmulatorWriteHarness {
             super.notifyCheckpointComplete(checkpointId);
             getRuntimeContext().getIntCounter("observed-complete-checkpoints").add(1);
             ready = true;
+            if (firstBurstSnapshot != null && checkpointId >= firstBurstSnapshot) {
+                burstCheckpointComplete = true;
+            }
         }
     }
 }

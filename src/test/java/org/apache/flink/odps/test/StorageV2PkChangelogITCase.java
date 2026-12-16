@@ -113,7 +113,7 @@ public class StorageV2PkChangelogITCase {
             runtime.setString("rest.bind-port", "0");
             runtime.setString("io.tmp.dirs", directory.resolve("runtime").toString());
             runtime.setString("state.checkpoints.dir", directory.resolve("checkpoints").toUri().toString());
-            runtime.setString("restart-strategy", "none");
+            runtime.set(org.apache.flink.configuration.RestartStrategyOptions.RESTART_STRATEGY, "none");
             env = StreamExecutionEnvironment.createLocalEnvironment(2, runtime);
             env.enableCheckpointing(1000);
             StreamTableEnvironment tables = StreamTableEnvironment.create(env);
