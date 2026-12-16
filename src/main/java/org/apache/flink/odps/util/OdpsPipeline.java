@@ -24,14 +24,15 @@ import com.aliyun.odps.TableSchema;
 import org.apache.flink.configuration.Configuration;
 import org.apache.flink.configuration.ReadableConfig;
 import org.apache.flink.odps.FlinkOdpsException;
+import org.apache.flink.odps.shim.FlinkRuntime;
 import org.apache.flink.odps.sink.common.WriteOperationType;
+import org.apache.flink.odps.table.OdpsDynamicTableSink.DataStreamSinkProviderAdapter;
 import org.apache.flink.odps.table.OdpsOptions;
 import org.apache.flink.odps.table.OdpsTablePath;
 import org.apache.flink.odps.table.factories.OdpsDynamicTableFactory;
 import org.apache.flink.streaming.api.datastream.DataStream;
 import org.apache.flink.streaming.api.datastream.DataStreamSink;
 import org.apache.flink.table.api.EnvironmentSettings;
-import org.apache.flink.table.api.Schema;
 import org.apache.flink.table.api.internal.TableEnvironmentImpl;
 import org.apache.flink.table.catalog.Catalog;
 import org.apache.flink.table.catalog.CatalogTable;
@@ -42,7 +43,6 @@ import org.apache.flink.table.catalog.ResolvedSchema;
 import org.apache.flink.table.catalog.exceptions.DatabaseNotExistException;
 import org.apache.flink.table.catalog.exceptions.TableAlreadyExistException;
 import org.apache.flink.table.catalog.exceptions.TableNotExistException;
-import org.apache.flink.table.connector.sink.DataStreamSinkProvider;
 import org.apache.flink.table.data.RowData;
 import org.apache.flink.table.factories.FactoryUtil;
 import org.apache.flink.table.runtime.connector.sink.SinkRuntimeProviderContext;
@@ -186,17 +186,12 @@ public class OdpsPipeline {
                 }
             }
 
-            final CatalogTable origin =
-                    CatalogTable.of(
-                            Schema.newBuilder().fromResolvedSchema(flinkTableSchema).build(),
-                            "",
-                            partitionKeys,
-                            conf.toMap());
-            CatalogTable catalogTable =  new ResolvedCatalogTable(origin, flinkTableSchema);
+            ResolvedCatalogTable catalogTable =
+                    FlinkRuntime.catalogTable(flinkTableSchema, "", partitionKeys, conf.toMap());
             TableDescriptor descriptor = getTableDescriptor(tableName, catalogTable);
             FactoryUtil.DefaultDynamicTableContext context = getTableContext(descriptor.getTableId(), descriptor.getResolvedCatalogTable(), Configuration.fromMap(catalogTable.getOptions()));
             OdpsDynamicTableFactory odpsDynamicTableFactory = new OdpsDynamicTableFactory(odpsConf);
-            return ((DataStreamSinkProvider) odpsDynamicTableFactory.createDynamicTableSink(context)
+            return ((DataStreamSinkProviderAdapter) odpsDynamicTableFactory.createDynamicTableSink(context)
                     .getSinkRuntimeProvider(new SinkRuntimeProviderContext(bounded)))
                     .consumeDataStream(input);
         }

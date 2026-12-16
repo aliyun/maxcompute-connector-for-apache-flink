@@ -21,6 +21,7 @@ package org.apache.flink.odps.test.shuffle;
 import org.apache.flink.api.common.RuntimeExecutionMode;
 import org.apache.flink.configuration.Configuration;
 import org.apache.flink.core.execution.JobClient;
+import org.apache.flink.odps.shim.FlinkRuntime;
 import org.apache.flink.odps.test.util.OdpsTestUtils;
 import org.apache.flink.odps.util.OdpsConf;
 import org.apache.flink.odps.util.OdpsUtils;
@@ -98,7 +99,7 @@ public class DynamicShuffleSinkRecoverySystemTest {
     public static void setUp() throws Exception {
         Assert.assertEquals("Explicit isolated-table write authorization required", "true",
                 System.getProperty("maxcompute.e2e.allow-write"));
-        Assert.assertEquals("Run this E2E with JDK 17 (Flink 1.17 + Arrow need it)", "17",
+        Assert.assertEquals("Run this E2E with JDK 17", "17",
                 System.getProperty("java.specification.version"));
 
         odpsConf = OdpsTestUtils.getOdpsConf();
@@ -114,12 +115,14 @@ public class DynamicShuffleSinkRecoverySystemTest {
         System.setProperty("java.io.tmpdir", runTmpDir.getAbsolutePath());
         threadsBefore = Thread.getAllStackTraces().size();
         tmpFilesBefore = listingOf(runTmpDir.getAbsolutePath());
+        int buckets = Integer.getInteger("maxcompute.e2e.shuffle.buckets", 16);
+        Assert.assertTrue("Expected a positive bucket count", buckets > 0);
         execSql("create table " + table + "(\n"
                 + "  id bigint not null,\n"
                 + "  score bigint,\n"
                 + "  primary key(id)\n"
                 + ") partitioned by (ds string)\n"
-                + "tblproperties('transactional'='true','write.bucket.num'='16') lifecycle 1;");
+                + "tblproperties('transactional'='true','write.bucket.num'='" + buckets + "') lifecycle 1;");
 
         System.out.printf("[fm14] table=%s project=%s threadsBefore=%d tmpFilesBefore=%d%n",
                 table, odpsConf.getProject(), threadsBefore, tmpFilesBefore.size());
@@ -254,7 +257,7 @@ public class DynamicShuffleSinkRecoverySystemTest {
         env.enableCheckpointing(1_000L);
         Configuration conf = new Configuration();
         conf.setString("io.tmp.dirs", runTmpDir.getAbsolutePath());
-        conf.setString("restart-strategy", "fixed-delay");
+        conf.set(org.apache.flink.configuration.RestartStrategyOptions.RESTART_STRATEGY, "fixed-delay");
         conf.setString("restart-strategy.fixed-delay.attempts", "5");
         conf.setString("restart-strategy.fixed-delay.delay", "2s");
         env.configure(conf, DynamicShuffleSinkRecoverySystemTest.class.getClassLoader());
@@ -352,8 +355,8 @@ public class DynamicShuffleSinkRecoverySystemTest {
             } else {
                 SOURCE_OPENS.incrementAndGet();
             }
-            final int subtask = getRuntimeContext().getIndexOfThisSubtask();
-            final int spread = getRuntimeContext().getNumberOfParallelSubtasks();
+            final int subtask = FlinkRuntime.subtask(getRuntimeContext());
+            final int spread = FlinkRuntime.parallelism(getRuntimeContext());
             for (int id = 1; id <= numRows; id++) {
                 if (id % spread != subtask) {
                     continue; // disjoint id ranges per instance: union == all ids, no overlap

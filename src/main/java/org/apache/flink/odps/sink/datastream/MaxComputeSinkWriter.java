@@ -26,9 +26,9 @@ import javax.annotation.Nullable;
 import com.aliyun.odps.table.TableIdentifier;
 import org.apache.arrow.vector.VectorSchemaRoot;
 import org.apache.flink.api.common.operators.ProcessingTimeService;
-import org.apache.flink.api.connector.sink2.Sink;
 import org.apache.flink.api.connector.sink2.SinkWriter;
 import org.apache.flink.configuration.Configuration;
+import org.apache.flink.odps.shim.FlinkRuntime;
 import org.apache.flink.odps.storage.StorageWriter;
 import org.apache.flink.odps.table.OdpsOptions;
 import org.apache.flink.odps.util.OdpsConf;
@@ -49,9 +49,9 @@ public class MaxComputeSinkWriter<T> implements SinkWriter<T>, ProcessingTimeSer
     public MaxComputeSinkWriter(
             Configuration config, OdpsConf odpsConf, TableIdentifier identifier,
             @Nullable String partition, ArrowWriterFactory<T> encoders, @Nullable RowType rowType,
-            Sink.InitContext context) {
+            org.apache.flink.api.connector.sink2.Sink.InitContext context) {
         this(config, odpsConf, identifier, partition, encoders, rowType,
-                context.getSubtaskId(), context.getProcessingTimeService());
+                FlinkRuntime.writerSubtask(context), context.getProcessingTimeService());
     }
 
     public MaxComputeSinkWriter(

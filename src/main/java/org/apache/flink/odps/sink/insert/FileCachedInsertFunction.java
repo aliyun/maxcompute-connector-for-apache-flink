@@ -42,6 +42,7 @@ import org.apache.flink.api.common.typeutils.base.array.BytePrimitiveArraySerial
 import org.apache.flink.configuration.Configuration;
 import org.apache.flink.core.fs.FSDataInputStream;
 import org.apache.flink.odps.FlinkOdpsException;
+import org.apache.flink.odps.shim.FlinkRuntime;
 import org.apache.flink.odps.sink.cache.Bucket;
 import org.apache.flink.odps.sink.cache.BucketLifeCycleListener;
 import org.apache.flink.odps.sink.cache.Buckets;
@@ -72,7 +73,6 @@ import org.apache.flink.runtime.state.CheckpointStorageWorkerView;
 import org.apache.flink.runtime.state.FunctionInitializationContext;
 import org.apache.flink.runtime.state.JavaSerializer;
 import org.apache.flink.runtime.state.StreamStateHandle;
-import org.apache.flink.runtime.state.memory.MemoryStateBackend;
 import org.apache.flink.runtime.state.storage.JobManagerCheckpointStorage;
 import org.apache.flink.streaming.runtime.tasks.StreamTask;
 import org.apache.flink.table.data.RowData;
@@ -293,7 +293,7 @@ public class FileCachedInsertFunction extends OdpsWriteFunction<RowData> {
         super.endInput();
         // Streaming tasks must return so Flink can deliver the final checkpoint
         // barrier and reopen the coordinator event gate before waiting for ACKs.
-        if (streamConfig.isCheckpointingEnabled()) {
+        if (FlinkRuntime.checkpointingEnabled(streamConfig, container)) {
             return;
         }
         LOG.info("Receive end input event for task[{}]", taskID);

@@ -97,8 +97,8 @@ public class FileCachedInsertCoordinator extends OdpsWriteCoordinator {
         super(operatorName, config, context, odpsConf, identifier, partition,
                 dataSchema, isDynamicPartition, writeOptions);
         this.isGroupPartition = isGroupPartition;
-        this.executeThreadNum = config.getInteger(INSERT_COMMIT_THREAD_NUM);
-        this.useStreamingTunnel = config.getBoolean(INSERT_STREAMING_TUNNEL_ENABLE);
+        this.executeThreadNum = config.get(INSERT_COMMIT_THREAD_NUM);
+        this.useStreamingTunnel = config.get(INSERT_STREAMING_TUNNEL_ENABLE);
         this.latestCheckpoint = -1L;
         this.checkpointAcknowledged = new long[parallelism];
         Arrays.fill(checkpointAcknowledged, Long.MIN_VALUE);

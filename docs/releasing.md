@@ -12,17 +12,21 @@ receipts, private CI configuration and binary build outputs outside the source t
 
 ## Bundled binary and Maven publication
 
-Each Maven release uses one source tag, currently `v1.0.3`, for the parent POM and the
-four connector modules. Submit all five coordinates in the same Central deployment.
+The next Maven release uses one new source tag for the parent POM and five
+connector modules. Submit all six coordinates in the same Central deployment.
+Require a fresh build of all five lines with Flink 2.4.0 from Maven Central.
+Do not enable the preview profile for release builds or reuse its local cache.
+Version 1.0.3 was released for 1.x only. Replace `V` below with the new release version.
 The shaded classifier is the deployable Flink connector for each runtime.
 
 | Artifact in `com.aliyun.odps` | Version |
 | --- | --- |
-| `flink-connector-maxcompute-parent` | `1.0.3` |
-| `flink-connector-maxcompute` | `1.0.3-1.16` |
-| `flink-connector-maxcompute` | `1.0.3-1.17` |
-| `flink-connector-maxcompute` | `1.0.3-1.18` |
-| `flink-connector-maxcompute` | `1.0.3-1.20` |
+| `flink-connector-maxcompute-parent` | `V` |
+| `flink-connector-maxcompute` | `V-1.16` |
+| `flink-connector-maxcompute` | `V-1.17` |
+| `flink-connector-maxcompute` | `V-1.18` |
+| `flink-connector-maxcompute` | `V-1.20` |
+| `flink-connector-maxcompute` | `V-2.4` |
 
 1. Review copyright, source provenance, the source whitelist and third-party
    redistribution obligations. Resolve every `review-required` entry in
@@ -58,7 +62,7 @@ mvn -Ppublic,release-artifacts,release \
   -Dconnector.scm.connection="scm:git:$PUBLIC_SOURCE_URL.git" \
   -Dconnector.scm.tag="$RELEASE_TAG" \
   -Dgpg.keyname="$SIGNING_KEY_FINGERPRINT" clean verify
-for line in 1.16 1.17 1.18 1.20; do
+for line in 1.16 1.17 1.18 1.20 2.4; do
   python3 tools/check-public.py --release --flink-line "$line"
 done
 ```
@@ -66,9 +70,9 @@ done
 6. After explicit publishing authorization, push the exact `vMAJOR.MINOR.PATCH` tag
    for the reviewed commit on `main`. The [release workflow](../.github/workflows/release.yml)
    runs the [connector CI workflow](../.github/workflows/ci.yml), including source,
-   distributed-jar and Docker Emulator checks for all four Flink lines, before staging.
+   distributed-jar and Docker Emulator checks for all five Flink lines, before staging.
 7. The same run verifies the signatures of every staged POM and JAR and checks all
-   five coordinates before requesting publication (`autoPublish=false`). It waits for
+   six coordinates before requesting publication (`autoPublish=false`). It waits for
    Central to report `PUBLISHED` and compares public downloads with the staged bytes.
    Only then does it publish the GitHub Release with generated notes and `SHA256SUMS`.
    See [testing](testing.md) for separate real-service suites and consumer checks.

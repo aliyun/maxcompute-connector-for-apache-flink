@@ -65,14 +65,14 @@ public class OdpsUpsertWriter extends OdpsTableWriter {
                             RowType rowType) throws IOException {
         super(config, odpsConf, identifier, partition, schema, rowType);
         Builder upsertWriterOptionBuilder = TableUpsertWriterOptions.builder()
-            .withMaxRetries(config.getInteger(UPSERT_WRITER_FLUSH_MAX_RETRIES))
+            .withMaxRetries(config.get(UPSERT_WRITER_FLUSH_MAX_RETRIES))
             .withMaxBufferSize(config.get(UPSERT_WRITER_MAX_BUFFER_SIZE).getBytes())
             .withSlotBufferSize(config.get(UPSERT_WRITER_BUCKET_BUFFER_SIZE).getBytes())
-            .withCompressAlgorithm(config.getString(SINK_COMPRESS_ALGO));
+            .withCompressAlgorithm(config.get(SINK_COMPRESS_ALGO));
 
-        if (config.getBoolean(UPSERT_PARTIAL_COLUMN_ENABLE)) {
+        if (config.get(UPSERT_PARTIAL_COLUMN_ENABLE)) {
             upsertWriterOptionBuilder.enablePartialWrite(true);
-            String partialColumnName = config.getString(UPSERT_PARTIAL_COLUMN_NAME);
+            String partialColumnName = config.get(UPSERT_PARTIAL_COLUMN_NAME);
             if (StringUtils.isNotBlank(partialColumnName)) {
                 List<String> partialColumnList = Arrays.stream(partialColumnName.split(",")).map(String::trim).collect(
                     Collectors.toList());

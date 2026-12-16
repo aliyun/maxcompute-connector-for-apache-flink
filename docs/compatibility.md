@@ -8,7 +8,8 @@
 | Build/runtime JDK | 17 |
 | Maven | 3.9 |
 | MaxCompute Java SDK | 0.62.0-public |
-| Connector release | 1.0.0 |
+| Connector release | 1.0.3 |
+| Source preview | [Flink 2.4.0 RC2](multi-version.md#flink-24-preview), JDK 17, new jobs |
 
 Java 8 bytecode is a compiler target, not JDK 8 runtime acceptance. Other Flink
 versions and VVR distributions need separate validation. See [multi-version builds](multi-version.md) for the adapter layout and reproducible matrix; recorded historical results below retain their original version scope. Existing deployments must

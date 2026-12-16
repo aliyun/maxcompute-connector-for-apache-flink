@@ -55,9 +55,9 @@ public class FileCachedUpsertCoordinator extends FileCachedInsertCoordinator {
                                        OdpsWriteOptions writeOptions) {
         super(operatorName, config, context, odpsConf, identifier, partition,
                 dataSchema, isDynamicPartition, isGroupPartition, writeOptions);
-        this.executeThreadNum = conf.getInteger(UPSERT_COMMIT_THREAD_NUM);
-        this.enableMajorCompact = conf.getBoolean(UPSERT_MAJOR_COMPACT_ENABLE);
-        this.compactThreshold = conf.getInteger(UPSERT_MAJOR_COMPACT_MIN_COMMITS);
+        this.executeThreadNum = conf.get(UPSERT_COMMIT_THREAD_NUM);
+        this.enableMajorCompact = conf.get(UPSERT_MAJOR_COMPACT_ENABLE);
+        this.compactThreshold = conf.get(UPSERT_MAJOR_COMPACT_MIN_COMMITS);
     }
 
     @Override

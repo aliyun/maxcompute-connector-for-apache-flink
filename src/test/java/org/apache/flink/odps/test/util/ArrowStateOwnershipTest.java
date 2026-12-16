@@ -23,6 +23,7 @@ import static org.junit.Assert.*;
 import org.apache.arrow.memory.RootAllocator;
 import org.apache.arrow.vector.*;
 import org.apache.flink.core.memory.*;
+import org.apache.flink.odps.shim.FlinkTestRuntime;
 import org.apache.flink.odps.sink.serializer.VectorSchemaRootSerializer;
 import org.junit.Test;
 
@@ -68,11 +69,7 @@ public class ArrowStateOwnershipTest {
         assertTrue(
                 serializer.snapshotConfiguration().restoreSerializer()
                         instanceof VectorSchemaRootSerializer);
-        assertTrue(
-                serializer
-                        .snapshotConfiguration()
-                        .resolveSchemaCompatibility(serializer)
-                        .isCompatibleAsIs());
+        assertTrue(FlinkTestRuntime.compatible(serializer));
     }
 
     private static void assertBatch(VectorSchemaRoot root) {

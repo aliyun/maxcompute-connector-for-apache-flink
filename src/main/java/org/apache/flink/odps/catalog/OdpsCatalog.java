@@ -24,6 +24,7 @@ import com.aliyun.odps.*;
 import com.aliyun.odps.table.TableIdentifier;
 import com.aliyun.odps.task.SQLTask;
 import com.google.common.cache.LoadingCache;
+import org.apache.flink.odps.shim.FlinkRuntime;
 import org.apache.flink.odps.table.OdpsOptions;
 import org.apache.flink.odps.table.OdpsTablePath;
 import org.apache.flink.odps.table.factories.OdpsDynamicTableFactory;
@@ -213,8 +214,8 @@ public class OdpsCatalog extends AbstractCatalog {
 
         // Table schema
         List<Column> fields = odpsTable.getSchema().getColumns();
-        org.apache.flink.table.api.TableSchema tableSchema =
-                OdpsTableUtil.createTableSchema(fields, odpsTable.getSchema().getPartitionColumns());
+        ResolvedSchema schema = OdpsTableUtil.createResolvedSchema(
+                fields, odpsTable.getSchema().getPartitionColumns(), null);
 
         // Partition keys
         List<String> partitionKeys = new ArrayList<>();
@@ -230,7 +231,7 @@ public class OdpsCatalog extends AbstractCatalog {
         if (isView) {
             throw new CatalogException("OdpsCatalog only supports odps table");
         } else {
-            return new CatalogTableImpl(tableSchema, partitionKeys, properties, comment);
+            return FlinkRuntime.catalogTable(schema, comment, partitionKeys, properties);
         }
     }
 

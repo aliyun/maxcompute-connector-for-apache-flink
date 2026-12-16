@@ -73,11 +73,11 @@ public class OdpsInsertWriter extends OdpsTableWriter {
         super(config, odpsConf, identifier, partition, schema, rowType);
         this.isGroupPartition = config.get(OdpsOptions.SINK_GROUP_PARTITION);
         this.bufferSize = config.get(INSERT_WRITER_BUFFER_SIZE).getBytes();
-        this.batchSize = config.getLong(INSERT_ARROW_WRITE_BATCH_SIZE);
-        this.useArrowWriter = config.getBoolean(INSERT_ARROW_WRITER_ENABLE);
-        this.streamingTunnelSlotNum = config.getInteger(INSERT_STREAMING_TUNNEL_SLOT_NUM);
+        this.batchSize = config.get(INSERT_ARROW_WRITE_BATCH_SIZE);
+        this.useArrowWriter = config.get(INSERT_ARROW_WRITER_ENABLE);
+        this.streamingTunnelSlotNum = config.get(INSERT_STREAMING_TUNNEL_SLOT_NUM);
         this.batchWriteSession = OdpsUtils.getOrCreateWriteSession(identifier, partition, sessionId, settings,
-                                                                   config.getBoolean(INSERT_STREAMING_TUNNEL_ENABLE));
+                                                                   config.get(INSERT_STREAMING_TUNNEL_ENABLE));
         this.sessionId = batchWriteSession.getId();
         this.writerParallel = writerParallel;
         this.currentWriterId = startWriterIndex;

@@ -13,14 +13,14 @@ package org.apache.flink.odps.test.table;
 
 import org.apache.flink.configuration.Configuration;
 import org.apache.flink.odps.FlinkOdpsException;
+import org.apache.flink.odps.shim.FlinkRuntime;
 import org.apache.flink.odps.table.OdpsDynamicTableSink;
 import org.apache.flink.odps.table.OdpsDynamicTableSource;
 import org.apache.flink.odps.table.factories.OdpsDynamicTableFactory;
 import org.apache.flink.odps.util.OdpsConf;
 import org.apache.flink.table.api.DataTypes;
-import org.apache.flink.table.api.Schema;
+import org.apache.flink.table.api.TableSchema;
 import org.apache.flink.table.api.ValidationException;
-import org.apache.flink.table.catalog.CatalogTable;
 import org.apache.flink.table.catalog.Column;
 import org.apache.flink.table.catalog.ObjectIdentifier;
 import org.apache.flink.table.catalog.ResolvedCatalogTable;
@@ -40,6 +40,33 @@ import static org.junit.Assert.*;
 public class OdpsDynamicTableFactoryTest {
     private final OdpsDynamicTableFactory factory = new OdpsDynamicTableFactory(
             new OdpsConf("offline-id", "offline-key", "https://service.invalid/api", "offline_project"));
+
+    @Test
+    public void catalogSchemaIsAvailableBeforeThePlannerRuns() {
+        ResolvedCatalogTable table = FlinkRuntime.catalogTable(
+                ResolvedSchema.physical(new String[] {"id", "ds"},
+                        new org.apache.flink.table.types.DataType[] {DataTypes.BIGINT(), DataTypes.STRING()}),
+                "comment", Collections.singletonList("ds"), options());
+        assertArrayEquals(new String[] {"id", "ds"}, table.getSchema().getFieldNames());
+        assertEquals(2, table.getUnresolvedSchema().getColumns().size());
+        assertEquals(Collections.singletonList("ds"), table.getPartitionKeys());
+        assertEquals("comment", table.getComment());
+        assertEquals(options(), table.getOptions());
+    }
+
+    @Test
+    public void projectionRetainsOnlyCompleteKeysAndPreservesFieldOrder() {
+        TableSchema original = TableSchema.builder()
+                .field("id", DataTypes.BIGINT().notNull())
+                .field("ds", DataTypes.STRING().notNull())
+                .field("value", DataTypes.STRING())
+                .primaryKey("id", "ds").build();
+        TableSchema reordered = OdpsDynamicTableSource.projectSchema(original, new int[][] {{1}, {0}});
+        assertArrayEquals(new String[] {"ds", "id"}, reordered.getFieldNames());
+        assertEquals(Arrays.asList("id", "ds"), reordered.getPrimaryKey().get().getColumns());
+        TableSchema partial = OdpsDynamicTableSource.projectSchema(original, new int[][] {{0}, {2}});
+        assertFalse(partial.getPrimaryKey().isPresent());
+    }
 
     @Test
     public void buildsSourceAndInsertSinkWithoutServiceAccess() {
@@ -99,11 +126,11 @@ public class OdpsDynamicTableFactoryTest {
                 Column.physical("id", DataTypes.BIGINT().notNull()),
                 Column.physical("value", DataTypes.STRING())), Collections.emptyList(),
                 primaryKey ? UniqueConstraint.primaryKey("pk", Collections.singletonList("id")) : null);
-        CatalogTable table = CatalogTable.of(Schema.newBuilder().fromResolvedSchema(schema).build(),
+        ResolvedCatalogTable table = FlinkRuntime.catalogTable(schema,
                 "offline", Collections.emptyList(), options);
         return new FactoryUtil.DefaultDynamicTableContext(
                 ObjectIdentifier.of("offline", "offline_project", "offline_table"),
-                new ResolvedCatalogTable(table, schema), Collections.emptyMap(), new Configuration(),
+                table, Collections.emptyMap(), new Configuration(),
                 getClass().getClassLoader(), false);
     }
 }

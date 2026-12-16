@@ -39,6 +39,7 @@ import com.aliyun.odps.table.write.WriterCommitMessage;
 import org.apache.arrow.vector.VectorSchemaRoot;
 import org.apache.flink.api.common.operators.ProcessingTimeService.ProcessingTimeCallback;
 import org.apache.flink.configuration.Configuration;
+import org.apache.flink.odps.shim.FlinkRuntime;
 import org.apache.flink.table.runtime.typeutils.RowDataSerializer;
 import org.apache.flink.odps.sink.common.OdpsRecordConverter;
 import org.apache.flink.odps.sink.common.OdpsWriteFunction;
@@ -127,8 +128,8 @@ public class InsertFunction extends OdpsWriteFunction<RowData> implements Proces
     private transient RowDataSerializer bufferedRowSerializer;
 
     @Override
-    public void open(Configuration parameters) throws IOException {
-        super.open(parameters);
+    protected void openWriter() throws IOException {
+        super.openWriter();
 
         this.converter = RowDataToOdpsConverters.createRecordConverter(rowType, dataSchema);
         this.bufferedRowSerializer = new RowDataSerializer(rowType);
@@ -145,15 +146,15 @@ public class InsertFunction extends OdpsWriteFunction<RowData> implements Proces
         this.statuses = new ArrayList<>();
         this.commitConfirming = false;
 
-        this.useStreamingTunnel = config.getBoolean(INSERT_STREAMING_TUNNEL_ENABLE);
+        this.useStreamingTunnel = config.get(INSERT_STREAMING_TUNNEL_ENABLE);
         
         // Skip Arrow writer initialization in streaming tunnel mode for better performance
         if (useStreamingTunnel) {
             this.useArrowWriter = false;
         } else {
-            this.batchSize = config.getLong(INSERT_ARROW_WRITE_BATCH_SIZE);
-            this.useArrowWriter = config.getBoolean(INSERT_ARROW_WRITER_ENABLE);
-            this.writerCheckInterval = config.getLong(INSERT_ARROW_WRITER_FLUSH_INTERVAL);
+            this.batchSize = config.get(INSERT_ARROW_WRITE_BATCH_SIZE);
+            this.useArrowWriter = config.get(INSERT_ARROW_WRITER_ENABLE);
+            this.writerCheckInterval = config.get(INSERT_ARROW_WRITER_FLUSH_INTERVAL);
             
             if (useArrowWriter) {
                 long currentProcessingTime = processingTimeService.getCurrentProcessingTime();
@@ -163,7 +164,7 @@ public class InsertFunction extends OdpsWriteFunction<RowData> implements Proces
         }
         
         this.bufferSize = config.get(INSERT_WRITER_BUFFER_SIZE).getBytes();
-        this.streamingTunnelSlotNum = config.getInteger(INSERT_STREAMING_TUNNEL_SLOT_NUM);
+        this.streamingTunnelSlotNum = config.get(INSERT_STREAMING_TUNNEL_SLOT_NUM);
         this.odpsTableSchema = OdpsUtils.getTableSchema(dataSchema);
     }
 
@@ -172,7 +173,7 @@ public class InsertFunction extends OdpsWriteFunction<RowData> implements Proces
         super.endInput();
         // Streaming tasks must return so Flink can deliver the final checkpoint
         // barrier and reopen the coordinator event gate before waiting for ACKs.
-        if (streamConfig.isCheckpointingEnabled()) {
+        if (FlinkRuntime.checkpointingEnabled(streamConfig, container)) {
             return;
         }
         // Bounded jobs may complete without any checkpoint. Their final batch must

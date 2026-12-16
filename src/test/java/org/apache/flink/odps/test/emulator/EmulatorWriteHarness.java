@@ -22,6 +22,7 @@ import com.aliyun.odps.tunnel.TableTunnel;
 import com.aliyun.odps.tunnel.io.TunnelRecordReader;
 import com.google.gson.*;
 
+import org.apache.flink.configuration.CoreOptions;
 import org.apache.flink.configuration.RestartStrategyOptions;
 import org.apache.flink.table.api.*;
 import org.junit.Assert;
@@ -100,13 +101,13 @@ public abstract class EmulatorWriteHarness extends EmulatorFixture {
             sql("INSERT INTO " + table + " VALUES " + values);
             control("POST", "/__test/write-metrics", "{}");
             TableEnvironment env = TableEnvironment.create(EnvironmentSettings.inBatchMode());
-            env.getConfig().getConfiguration().setInteger("parallelism.default", parallelism);
+            env.getConfig().getConfiguration().set(CoreOptions.DEFAULT_PARALLELISM, parallelism);
             env.getConfig()
                     .getConfiguration()
                     .set(RestartStrategyOptions.RESTART_STRATEGY, "fixed-delay");
             env.getConfig()
                     .getConfiguration()
-                    .setInteger("restart-strategy.fixed-delay.attempts", 2);
+                    .set(RestartStrategyOptions.RESTART_STRATEGY_FIXED_DELAY_ATTEMPTS, 2);
             env.getConfig()
                     .getConfiguration()
                     .setString("restart-strategy.fixed-delay.delay", "100 ms");

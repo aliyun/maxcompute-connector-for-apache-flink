@@ -24,6 +24,7 @@ import com.aliyun.odps.type.TypeInfoFactory;
 import org.apache.flink.api.common.typeinfo.TypeInformation;
 import org.apache.flink.api.java.tuple.Tuple2;
 import org.apache.flink.api.java.tuple.Tuple3;
+import org.apache.flink.odps.shim.FlinkRuntime;
 import org.apache.flink.odps.sink.shuffle.*;
 import org.apache.flink.streaming.api.datastream.DataStream;
 import org.apache.flink.streaming.api.environment.StreamExecutionEnvironment;
@@ -484,11 +485,12 @@ public class DynamicShuffleSmokeTest {
             extends AbstractStreamOperatorFactory<RowData>
             implements OneInputStreamOperatorFactory<RowData, RowData> {
 
+
         @Override
         public <O extends StreamOperator<RowData>> O createStreamOperator(
                 StreamOperatorParameters<RowData> parameters) {
             CollectSinkOperator op = new CollectSinkOperator();
-            op.setup(parameters.getContainingTask(), parameters.getStreamConfig(), parameters.getOutput());
+            op.initialize(parameters);
             @SuppressWarnings("unchecked")
             O result = (O) op;
             return result;
@@ -503,13 +505,17 @@ public class DynamicShuffleSmokeTest {
     private static class CollectSinkOperator
             extends AbstractStreamOperator<RowData>
             implements OneInputStreamOperator<RowData, RowData> {
+        void initialize(StreamOperatorParameters<RowData> parameters) {
+            setup(parameters.getContainingTask(), parameters.getStreamConfig(), parameters.getOutput());
+        }
+
 
         private int subtaskIndex;
 
         @Override
         public void open() throws Exception {
             super.open();
-            subtaskIndex = getRuntimeContext().getIndexOfThisSubtask();
+            subtaskIndex = FlinkRuntime.subtask(getRuntimeContext());
             COLLECTED.put(subtaskIndex, new CopyOnWriteArrayList<>());
         }
 

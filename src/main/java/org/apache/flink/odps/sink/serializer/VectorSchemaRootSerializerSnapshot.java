@@ -45,16 +45,19 @@ public class VectorSchemaRootSerializerSnapshot implements TypeSerializerSnapsho
         return new VectorSchemaRootSerializer();
     }
 
-    @Override
+    // 1.x compares a restored snapshot with the proposed serializer.
     public TypeSerializerSchemaCompatibility<VectorSchemaRoot> resolveSchemaCompatibility(
-        TypeSerializer<VectorSchemaRoot> newSerializer) {
-        // 检查新序列化器是否是 VectorSchemaRootSerializer 的实例
-        if (newSerializer instanceof VectorSchemaRootSerializer) {
-            // 如果是，就认为是兼容的
-            return TypeSerializerSchemaCompatibility.compatibleAsIs();
-        } else {
-            // 如果新序列化器不是 VectorSchemaRootSerializer 的实例，则认为不兼容
-            return TypeSerializerSchemaCompatibility.incompatible();
-        }
+            TypeSerializer<VectorSchemaRoot> serializer) {
+        return serializer instanceof VectorSchemaRootSerializer
+                ? TypeSerializerSchemaCompatibility.compatibleAsIs()
+                : TypeSerializerSchemaCompatibility.incompatible();
+    }
+
+    // 2.x asks the new snapshot to compare itself with the previous snapshot.
+    public TypeSerializerSchemaCompatibility<VectorSchemaRoot> resolveSchemaCompatibility(
+            TypeSerializerSnapshot<VectorSchemaRoot> previous) {
+        return previous instanceof VectorSchemaRootSerializerSnapshot
+                ? TypeSerializerSchemaCompatibility.compatibleAsIs()
+                : TypeSerializerSchemaCompatibility.incompatible();
     }
 }

@@ -13,7 +13,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSIONS = {'1.16': '1.16.3', '1.17': '1.17.2', '1.18': '1.18.1', '1.20': '1.20.4'}
+VERSIONS = {'1.16': '1.16.3', '1.17': '1.17.2', '1.18': '1.18.1', '1.20': '1.20.4', '2.4': '2.4.0'}
 
 
 def source_digest():

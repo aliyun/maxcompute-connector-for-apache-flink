@@ -24,6 +24,7 @@ import com.aliyun.odps.type.TypeInfoFactory;
 import org.apache.flink.api.common.RuntimeExecutionMode;
 import org.apache.flink.api.common.typeinfo.TypeInformation;
 import org.apache.flink.configuration.Configuration;
+import org.apache.flink.odps.shim.FlinkRuntime;
 import org.apache.flink.odps.sink.shuffle.PartitionBucketAssignment;
 import org.apache.flink.odps.sink.shuffle.PartitionBucketAssignmentRegistry;
 import org.apache.flink.odps.sink.shuffle.PartitionBucketKey;
@@ -142,7 +143,7 @@ public class DynamicShuffleSinkFailoverMiniClusterTest {
         env.setRuntimeMode(RuntimeExecutionMode.STREAMING);
         env.enableCheckpointing(200L);
         Configuration conf = new Configuration();
-        conf.setString("restart-strategy", "fixed-delay");
+        conf.set(org.apache.flink.configuration.RestartStrategyOptions.RESTART_STRATEGY, "fixed-delay");
         conf.setString("restart-strategy.fixed-delay.attempts", "5");
         conf.setString("restart-strategy.fixed-delay.delay", "500ms");
         env.configure(conf, DynamicShuffleSinkFailoverMiniClusterTest.class.getClassLoader());
@@ -340,6 +341,7 @@ public class DynamicShuffleSinkFailoverMiniClusterTest {
             extends org.apache.flink.streaming.api.operators.AbstractStreamOperatorFactory<RowData>
             implements OneInputStreamOperatorFactory<RowData, RowData> {
 
+
         private final PartitionBucketKeyExtractor extractor;
         private final String operatorUid;
 
@@ -352,10 +354,7 @@ public class DynamicShuffleSinkFailoverMiniClusterTest {
         public <O extends StreamOperator<RowData>> O createStreamOperator(
                 StreamOperatorParameters<RowData> parameters) {
             FaultySinkOperator operator = new FaultySinkOperator(extractor, operatorUid);
-            operator.setup(
-                    parameters.getContainingTask(),
-                    parameters.getStreamConfig(),
-                    parameters.getOutput());
+            operator.initialize(parameters);
             @SuppressWarnings("unchecked")
             O result = (O) operator;
             return result;
@@ -370,6 +369,10 @@ public class DynamicShuffleSinkFailoverMiniClusterTest {
     /** Records what each sink subtask observed, then fails once to trigger a real failover. */
     private static final class FaultySinkOperator extends AbstractStreamOperator<RowData>
             implements OneInputStreamOperator<RowData, RowData> {
+        void initialize(StreamOperatorParameters<RowData> parameters) {
+            setup(parameters.getContainingTask(), parameters.getStreamConfig(), parameters.getOutput());
+        }
+
 
         private static final long serialVersionUID = 1L;
         private static final int FAIL_AFTER_RECORDS = 150;
@@ -386,7 +389,7 @@ public class DynamicShuffleSinkFailoverMiniClusterTest {
         @Override
         public void open() throws Exception {
             super.open();
-            subtaskIndex = getRuntimeContext().getIndexOfThisSubtask();
+            subtaskIndex = FlinkRuntime.subtask(getRuntimeContext());
             SINK_ATTEMPTS_OPENED.incrementAndGet();
         }
 

@@ -142,27 +142,27 @@ public class TableUtils {
             env.withTunnelEndpoint(tunnelEndpoint);
         }
 
-        String quotaName = configuration.getString(OdpsOptions.TUNNEL_QUOTA_NAME);
+        String quotaName = configuration.get(OdpsOptions.TUNNEL_QUOTA_NAME);
         if (!StringUtils.isNullOrWhitespaceOnly(quotaName)) {
             LOG.info("set quota name: {}", quotaName);
             env.withQuotaName(quotaName);
         }
 
-        env.withSlotNum((long) configuration.getInteger(OdpsOptions.UPSERT_WRITE_SLOT_NUM));
+        env.withSlotNum((long) configuration.get(OdpsOptions.UPSERT_WRITE_SLOT_NUM));
         env.withRestOptions(RestOptions.newBuilder()
                 .witUserAgent("Flink-maxcompute-connector")
                 .withReadTimeout(Math.toIntExact(Math.max(1L, configuration.get(OdpsOptions.READ_TIMEOUT).getSeconds())))
-                .withAsyncTimeoutInSeconds(configuration.getInteger(OdpsOptions.UPSERT_COMMIT_TIMEOUT))
-                .withUpsertConcurrentNum(configuration.getInteger(OdpsOptions.UPSERT_FLUSH_CONCURRENT))
-                .withUpsertNetworkNum(configuration.getInteger(OdpsOptions.UPSERT_NIO_THREAD_NUM))
+                .withAsyncTimeoutInSeconds(configuration.get(OdpsOptions.UPSERT_COMMIT_TIMEOUT))
+                .withUpsertConcurrentNum(configuration.get(OdpsOptions.UPSERT_FLUSH_CONCURRENT))
+                .withUpsertNetworkNum(configuration.get(OdpsOptions.UPSERT_NIO_THREAD_NUM))
                 .build());
-        if (!StringUtils.isNullOrWhitespaceOnly(configuration.getString(OdpsOptions.HTTP_PROXY))) {
-            env.withHttpProxy(configuration.getString(OdpsOptions.HTTP_PROXY));
+        if (!StringUtils.isNullOrWhitespaceOnly(configuration.get(OdpsOptions.HTTP_PROXY))) {
+            env.withHttpProxy(configuration.get(OdpsOptions.HTTP_PROXY));
         }
-        if (!StringUtils.isNullOrWhitespaceOnly(configuration.getString(OdpsOptions.HTTPS_PROXY))) {
-            env.withHttpsProxy(configuration.getString(OdpsOptions.HTTPS_PROXY));
+        if (!StringUtils.isNullOrWhitespaceOnly(configuration.get(OdpsOptions.HTTPS_PROXY))) {
+            env.withHttpsProxy(configuration.get(OdpsOptions.HTTPS_PROXY));
         }
-        env.withDisableNettyLocalResolver(configuration.getBoolean(OdpsOptions.ODPS_PROXY_DISABLE_RESOLVER));
+        env.withDisableNettyLocalResolver(configuration.get(OdpsOptions.ODPS_PROXY_DISABLE_RESOLVER));
         return env.build();
     }
 }
