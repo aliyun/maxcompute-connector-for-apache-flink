@@ -99,7 +99,7 @@ jobs:
           mvn -s tools/maven-central-settings.xml -gs tools/maven-central-settings.xml \
             -B -ntp -Ppublic org.apache.maven.plugins:maven-dependency-plugin:3.8.1:tree \
             -DoutputType=json -DoutputFile=target/public-dependency-tree.json
-          for line in 1.16 1.17 1.18 1.20; do
+          for line in 1.16 1.17 1.18 1.20 2.4; do
             python3 tools/check-public.py --release --flink-line "$line"
           done
       - name: Test, sign and stage for gated Central publication

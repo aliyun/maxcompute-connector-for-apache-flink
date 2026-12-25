@@ -8,7 +8,8 @@
 | Build/runtime JDK | 17 |
 | Maven | 3.9 |
 | MaxCompute Java SDK | 0.62.0-public |
-| Connector release | 1.0.0 |
+| Connector release | 1.0.3 |
+| Source preview | [Flink 2.4.0 RC2](multi-version.md#flink-24-preview), JDK 17, new jobs |
 
 Java 8 bytecode is a compiler target, not JDK 8 runtime acceptance. Other Flink
 versions and VVR distributions need separate validation. See [multi-version builds](multi-version.md) for the adapter layout and reproducible matrix; recorded historical results below retain their original version scope. Existing deployments must
@@ -30,6 +31,9 @@ A primary key can make replay idempotent for a tested update sequence; it does n
 establish exactly-once execution of arbitrary operations or ordering across independent
 jobs. Unsupported modern partial-column updates fail validation. Dynamic partition
 null/empty STRING values map to `sink.partition.default-value` before routing.
+For Storage V2 primary-key writes, verify that new partitions appear in the catalog
+and are queryable in your project. When immediate SQL readback is required, create
+the target partitions before starting the job. This keeps dynamic routing enabled.
 
 In the accepted lost-write-ACK run, two modern append cases each returned 2560 rows
 for 2048 logical inputs: 512 duplicates and no missing/corrupted values. Consumers

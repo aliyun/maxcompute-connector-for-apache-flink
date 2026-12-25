@@ -24,6 +24,7 @@ import com.aliyun.odps.Odps;
 import com.aliyun.odps.account.AliyunAccount;
 import com.aliyun.odps.task.SQLTask;
 
+import org.apache.flink.configuration.CoreOptions;
 import org.apache.flink.odps.catalog.OdpsCatalog;
 import org.apache.flink.odps.util.OdpsConf;
 import org.apache.flink.table.api.EnvironmentSettings;
@@ -181,7 +182,7 @@ public abstract class EmulatorFixture {
 
     protected TableEnvironment environment() {
         TableEnvironment env = TableEnvironment.create(EnvironmentSettings.inBatchMode());
-        env.getConfig().getConfiguration().setInteger("parallelism.default", 1);
+        env.getConfig().getConfiguration().set(CoreOptions.DEFAULT_PARALLELISM, 1);
         env.executeSql(
                 "CREATE TABLE mc_rows (id BIGINT, v "
                         + flinkType

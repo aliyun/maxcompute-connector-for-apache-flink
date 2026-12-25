@@ -23,6 +23,7 @@ import static org.junit.Assert.*;
 import com.aliyun.odps.tunnel.TableTunnel;
 import com.aliyun.odps.tunnel.io.TunnelRecordReader;
 
+import org.apache.flink.configuration.CoreOptions;
 import org.apache.flink.table.api.*;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -57,7 +58,7 @@ public class EmulatorPartitionSqlITCase extends EmulatorFixture {
         sql("DROP TABLE " + table);
         sql("CREATE TABLE " + table + "(id BIGINT,v STRING) PARTITIONED BY(ds STRING)");
         TableEnvironment env = TableEnvironment.create(EnvironmentSettings.inBatchMode());
-        env.getConfig().getConfiguration().setInteger("parallelism.default", 2);
+        env.getConfig().getConfiguration().set(CoreOptions.DEFAULT_PARALLELISM, 2);
         String options = "'sink.retry.delay'='10','sink.partition.default-value'='missing'";
         if (writer.contains("cached")) options += ",'sink.file-cached.enable'='true'";
         if (writer.startsWith("grouped")) options += ",'sink.group-partition.enable'='true'";

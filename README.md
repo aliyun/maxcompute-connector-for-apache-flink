@@ -7,7 +7,12 @@ DataStream API and Catalog integration.
 
 The supported build baselines are **Flink 1.16.3 / 1.17.2 / 1.18.1 / 1.20.4,
 JDK 17, Maven 3.9 and MaxCompute Java SDK 0.62.0-public**. Java 8 bytecode is a compiler
-target; other Flink/JDK combinations require separate acceptance.
+target. Other Flink/JDK combinations require separate acceptance.
+
+**Flink 2.4 preview** is available from source for new jobs on Apache Flink 2.4.0 RC2.
+Use JDK 17 and a separate Maven cache for the candidate artifacts. See
+[building and verifying Flink 2.4](docs/multi-version.md#flink-24-preview).
+The published Connector 1.0.3 distributions cover the four 1.x lines.
 
 ## Get started
 
@@ -18,6 +23,9 @@ real-service setup. For credentials, partitions, source planning and sink select
 see [configuration](docs/configuration.md).
 
 ## Build from source
+
+For the [2.4 preview](docs/multi-version.md#flink-24-preview), use the isolated
+candidate build and select `flink/2.4/target/*-2.4-shaded.jar`.
 
 Install **JDK 17, Maven 3.9 and Git**. Set `JAVA_HOME` to your JDK 17 installation.
 Clone the repository and check that `mvn -version` reports Java 17:
@@ -106,7 +114,7 @@ Lookup joins are currently unimplemented. See [compatibility and delivery semant
 
 | Guide | Purpose |
 | --- | --- |
-| [Build from source](#build-from-source) | Build a shaded JAR for Flink 1.16, 1.17, 1.18 or 1.20 and install it in a cluster |
+| [Build from source](#build-from-source) | Build and install a shaded JAR for Flink 1.x or the 2.4 preview |
 | [SQL quickstart](docs/quickstart.md) | Build, install, append and read a table |
 | [Configuration](docs/configuration.md) | Credentials, source and sink options |
 | [Compatibility](docs/compatibility.md) | Runtime baseline, supported paths and delivery semantics |

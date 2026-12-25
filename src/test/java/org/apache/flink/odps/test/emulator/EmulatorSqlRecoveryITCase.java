@@ -23,10 +23,10 @@ import static org.junit.Assert.*;
 import com.aliyun.odps.tunnel.TableTunnel;
 import com.aliyun.odps.tunnel.io.TunnelRecordReader;
 
-import org.apache.flink.api.common.restartstrategy.RestartStrategies;
 import org.apache.flink.api.common.state.CheckpointListener;
 import org.apache.flink.api.common.state.ListState;
 import org.apache.flink.api.common.state.ListStateDescriptor;
+import org.apache.flink.odps.shim.FlinkTestRuntime;
 import org.apache.flink.runtime.state.FunctionInitializationContext;
 import org.apache.flink.runtime.state.FunctionSnapshotContext;
 import org.apache.flink.streaming.api.checkpoint.CheckpointedFunction;
@@ -131,14 +131,13 @@ public class EmulatorSqlRecoveryITCase extends EmulatorWriteHarness {
             StreamExecutionEnvironment env = StreamExecutionEnvironment.getExecutionEnvironment();
             env.setParallelism(dynamic ? parallelism : 1);
             env.enableCheckpointing(300);
-            env.setRestartStrategy(RestartStrategies.fixedDelayRestart(1, 50));
+            FlinkTestRuntime.restart(env, 1, 50);
             env.getCheckpointConfig().setCheckpointTimeout(60000);
             env.getCheckpointConfig().setMaxConcurrentCheckpoints(1);
             // A cached checkpoint uploads every partition. Leave a quiet interval after it
             // completes instead of immediately triggering another barrier while tasks close.
             env.getCheckpointConfig().setMinPauseBetweenCheckpoints(1000);
-            env.getCheckpointConfig()
-                    .setCheckpointStorage(evidence.resolve("checkpoints").toUri().toString());
+            FlinkTestRuntime.checkpoints(env, evidence.resolve("checkpoints").toUri().toString());
             StreamTableEnvironment sqlEnv = StreamTableEnvironment.create(env);
             org.apache.flink.api.java.typeutils.RowTypeInfo type =
                     new org.apache.flink.api.java.typeutils.RowTypeInfo(

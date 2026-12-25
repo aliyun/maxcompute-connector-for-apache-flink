@@ -66,7 +66,7 @@ public class PartitionBucketWriter implements BucketWriter<RowData, String> {
         this.subtaskIndex = subtaskIndex;
         this.taskParallel = taskParallel;
 
-        this.tmpDir = configuration.getString(OdpsOptions.SINK_FILE_TMP_DIRS);
+        this.tmpDir = configuration.get(OdpsOptions.SINK_FILE_TMP_DIRS);
         this.fileChannelManager = new FileChannelManagerImpl(new String[]{tmpDir}, "file-cached-data");;
         this.bufferPool = bufferPool;
         this.inputSerializer = inputSerializer;
@@ -78,7 +78,7 @@ public class PartitionBucketWriter implements BucketWriter<RowData, String> {
     public InProgressFileWriter<RowData, String> openNewInProgressFile(final String bucketID,
                                                                        final long creationTime) throws IOException {
         return new PartitionInProgressFileWriter(bucketID, creationTime, fileChannelManager, bufferPool, inputSerializer,
-                configuration.getBoolean(OdpsOptions.SINK_FILE_FLUSH_ALWAYS), tmpDir, readBufferSize);
+                configuration.get(OdpsOptions.SINK_FILE_FLUSH_ALWAYS), tmpDir, readBufferSize);
     }
 
     @Override

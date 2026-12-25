@@ -86,11 +86,11 @@ public class Buckets<IN, BucketID> implements ProcessingTimeCallback {
         long currentProcessingTime = procTimeService.getCurrentProcessingTime();
         procTimeService.registerTimer(currentProcessingTime + bucketCheckInterval, this);
 
-        this.threadNum = conf.getInteger(SINK_THREAD_NUM);
+        this.threadNum = conf.get(SINK_THREAD_NUM);
         this.writerThreads = new WriterThread[threadNum];
         for (int i = 0; i < this.threadNum; i++) {
             final WriterThread<BucketID> t = new WriterThread<>(comparator,
-                    conf.getInteger(SINK_FILE_WRITER_MAX_RETRIES));
+                    conf.get(SINK_FILE_WRITER_MAX_RETRIES));
             this.writerThreads[i] = t;
             t.setName("OdpsBucket writer thread #" + (i + 1));
             t.setDaemon(true);

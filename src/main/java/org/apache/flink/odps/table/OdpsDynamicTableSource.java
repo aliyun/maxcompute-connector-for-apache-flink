@@ -70,7 +70,7 @@ import org.apache.flink.table.runtime.typeutils.InternalTypeInfo;
 import org.apache.flink.table.types.DataType;
 import org.apache.flink.table.types.FieldsDataType;
 import org.apache.flink.table.types.logical.RowType;
-import org.apache.flink.table.types.utils.DataTypeUtils;
+import org.apache.flink.table.connector.Projection;
 import org.apache.flink.util.Preconditions;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -498,7 +498,7 @@ public class OdpsDynamicTableSource
     public static TableSchema projectSchema(TableSchema tableSchema, int[][] projectedFields) {
         Preconditions.checkArgument(org.apache.flink.table.utils.TableSchemaUtils.containsPhysicalColumnsOnly(tableSchema), "Projection is only supported for physical columns.");
         TableSchema.Builder builder = TableSchema.builder();
-        FieldsDataType fields = (FieldsDataType) DataTypeUtils.projectRow(tableSchema.toRowDataType(), projectedFields);
+        FieldsDataType fields = (FieldsDataType) Projection.of(projectedFields).project(tableSchema.toRowDataType());
         RowType topFields = (RowType) fields.getLogicalType();
         List<String> fieldNames = topFields.getFieldNames();
 

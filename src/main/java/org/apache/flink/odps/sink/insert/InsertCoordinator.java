@@ -76,7 +76,7 @@ public class InsertCoordinator extends OdpsWriteCoordinator {
         this.isGroupPartition = isGroupPartition;
         this.supportsGrouping = supportsGrouping;
         this.dynamicPartitionLimit = config.get(SINK_DYNAMIC_PARTITION_LIMIT);
-        this.useStreamingTunnel = config.getBoolean(INSERT_STREAMING_TUNNEL_ENABLE);
+        this.useStreamingTunnel = config.get(INSERT_STREAMING_TUNNEL_ENABLE);
     }
 
     @Override
@@ -84,7 +84,7 @@ public class InsertCoordinator extends OdpsWriteCoordinator {
         this.settings = TableUtils.getEnvironmentSettings(getOdps(), odpsConf.getTunnelEndpoint(), conf);
         this.tableWriteSessionMap = new ConcurrentHashMap<>();
 
-        int threadNum = conf.getInteger(INSERT_COMMIT_THREAD_NUM);
+        int threadNum = conf.get(INSERT_COMMIT_THREAD_NUM);
         this.commitExecutor = NonThrownExecutor.builder(LOG)
                 .exceptionHook((errMsg, t) -> this.context.failJob(new FlinkOdpsException(errMsg, t)))
                 .threadNum(threadNum)

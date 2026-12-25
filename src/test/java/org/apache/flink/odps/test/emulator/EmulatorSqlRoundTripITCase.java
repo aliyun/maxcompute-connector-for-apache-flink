@@ -23,6 +23,7 @@ import static org.junit.Assert.*;
 import com.aliyun.odps.tunnel.TableTunnel;
 import com.aliyun.odps.tunnel.io.TunnelRecordReader;
 
+import org.apache.flink.configuration.CoreOptions;
 import org.apache.flink.table.api.*;
 import org.apache.flink.types.Row;
 import org.apache.flink.util.CloseableIterator;
@@ -84,7 +85,7 @@ public class EmulatorSqlRoundTripITCase extends EmulatorFixture {
             TableEnvironment env = TableEnvironment.create(EnvironmentSettings.inBatchMode());
             env.getConfig()
                     .getConfiguration()
-                    .setInteger("parallelism.default", Integer.parseInt(parameters[3]));
+                    .set(CoreOptions.DEFAULT_PARALLELISM, Integer.parseInt(parameters[3]));
             createSqlTable(env, "input_rows", table, flinkSchema.toString());
             createSqlTable(env, "output_rows", output, flinkSchema.toString());
             boolean empty = parameters[6].equals("empty");
